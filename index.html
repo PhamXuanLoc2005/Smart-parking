@@ -1,0 +1,2941 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Smart Parking - Bãi Đỗ Xe Thông Minh</title>
+    <!-- PWA App Configuration -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#06b6d4">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Smart Parking">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#090d16',
+                        cardBg: 'rgba(15, 23, 42, 0.75)',
+                        accentCyan: '#06b6d4',
+                        accentBlue: '#3b82f6',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            background-image:
+                radial-gradient(circle at 15% 25%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+                radial-gradient(circle at 85% 75%, rgba(59, 130, 246, 0.12) 0%, transparent 45%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glow-effect {
+            box-shadow: 0 0 35px -5px rgba(6, 182, 212, 0.35);
+        }
+
+        .slot-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .slot-card:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Style cho Thẻ Từ RFID Chân Thực */
+        .rfid-real-card {
+            cursor: grab;
+            user-select: none;
+            transition: all 0.25s ease;
+            box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.4);
+        }
+
+        .rfid-real-card:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 15px 30px -5px rgba(6, 182, 212, 0.6);
+        }
+
+        .rfid-real-card:active {
+            cursor: grabbing;
+            transform: scale(0.98);
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #06b6d4 !important;
+            background-color: rgba(6, 182, 212, 0.18) !important;
+            box-shadow: 0 0 25px rgba(6, 182, 212, 0.35);
+        }
+
+        .barrier-indicator {
+            transition: all 0.4s ease;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(6, 182, 212, 0.6);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen text-slate-100 flex flex-col justify-between p-4 md:p-6 overflow-x-hidden">
+
+    <!-- HEADER HỆ THỐNG -->
+    <header class="w-full max-w-7xl mx-auto flex justify-between items-center py-4">
+        <div class="flex items-center space-x-3.5">
+            <div
+                class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center glow-effect shadow-lg">
+                <i data-lucide="parking-square" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+                <h1
+                    class="font-bold text-xl tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-500">
+                    SMART PARKING</h1>
+                <p class="text-xs text-slate-400 font-medium">Hệ thống Quản lý Bãi đỗ xe Thông minh ESP32-S3</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2 sm:space-x-3">
+            <button id="btnInstallPwa" onclick="installPwaApp()"
+                class="hidden text-xs bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-3 py-1.5 rounded-full font-semibold shadow-lg shadow-cyan-500/20 flex items-center space-x-1.5 transition">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                <span>Cài App</span>
+            </button>
+            <div id="userRoleBadge" class="hidden text-xs px-3 py-1 rounded-full font-semibold"></div>
+            <div
+                class="flex items-center space-x-2 text-xs bg-slate-800/80 border border-slate-700/60 px-3.5 py-1.5 rounded-full shadow-inner">
+                <span id="gatewayPingDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="text-slate-300 font-medium hidden sm:inline">Trạm Gateway IoT:</span>
+                <span id="gatewayStatusTxt" class="text-emerald-400 font-semibold">Online (Realtime)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- KHU VỰC NỘI DUNG CHÍNH -->
+    <main class="w-full max-w-7xl mx-auto my-auto py-4">
+
+        <!-- ================= VIEW ĐĂNG NHẬP & ĐĂNG KÝ ================= -->
+        <div id="loginView" class="max-w-md mx-auto glass-card rounded-3xl p-8 shadow-2xl transition-all duration-500">
+            <div class="text-center mb-6">
+                <div
+                    class="w-16 h-16 bg-cyan-500/10 border border-cyan-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4 text-cyan-400">
+                    <i data-lucide="car" class="w-8 h-8"></i>
+                </div>
+                <h2 id="authFormTitle" class="text-2xl font-bold tracking-tight text-white mb-2">Đăng nhập Hệ thống Bãi
+                    xe</h2>
+                <p id="authFormDesc" class="text-sm text-slate-400">Vui lòng đăng nhập tài khoản của bạn để tiếp tục</p>
+            </div>
+
+            <!-- Toast thông báo -->
+            <div id="toastMessage"
+                class="hidden mb-5 p-3 rounded-xl text-xs flex items-center space-x-2 transition-all">
+                <i id="toastIcon" class="w-4 h-4 shrink-0"></i>
+                <span id="toastText"></span>
+            </div>
+
+            <!-- Form Đăng Nhập -->
+            <form id="loginForm" class="space-y-4" onsubmit="handleLogin(event)">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+                        for="username">Tên đăng nhập</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="username" required
+                            class="w-full pl-10 pr-4 py-3 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm transition"
+                            placeholder="Nhập tên đăng nhập">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+                        for="password">Mật khẩu</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </span>
+                        <input type="password" id="password" required
+                            class="w-full pl-10 pr-10 py-3 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm transition"
+                            placeholder="••••••••">
+                        <button type="button" onclick="togglePassword('password', 'eyeIcon')"
+                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200">
+                            <i id="eyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-xs pt-1">
+                    <label class="flex items-center space-x-2 cursor-pointer select-none">
+                        <input type="checkbox" id="remember" checked
+                            class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500">
+                        <span class="text-slate-300">Ghi nhớ đăng nhập</span>
+                    </label>
+                </div>
+
+                <button type="submit" id="loginBtn"
+                    class="w-full py-3.5 px-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold rounded-xl shadow-lg shadow-cyan-500/25 focus:outline-none focus:ring-2 focus:ring-cyan-400 transition flex items-center justify-center space-x-2">
+                    <span>Đăng nhập</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+
+                <div class="text-center pt-2">
+                    <p class="text-xs text-slate-400">
+                        Chưa có tài khoản?
+                        <a href="#" onclick="toggleAuthForm(event, 'register')"
+                            class="text-cyan-400 hover:text-cyan-300 font-semibold transition">Đăng ký tài khoản</a>
+                    </p>
+                </div>
+            </form>
+
+            <!-- Form Đăng Ký (Có cấp Thẻ từ RFID tự động) -->
+            <form id="registerForm" class="space-y-4 hidden" onsubmit="handleRegister(event)">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+                        for="regUsername">Tên đăng nhập mới *</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="regUsername" required
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm transition"
+                            placeholder="Nhập tên tài khoản (viết liền, không dấu)">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+                        for="regFullName">Họ và tên chủ xe</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="badge-check" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="regFullName"
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm transition"
+                            placeholder="VD: Nguyễn Văn A">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+                        for="regPassword">Mật khẩu *</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </span>
+                        <input type="password" id="regPassword" required
+                            class="w-full pl-10 pr-10 py-2.5 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm transition"
+                            placeholder="••••••••">
+                        <button type="button" onclick="togglePassword('regPassword', 'regEyeIcon')"
+                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200">
+                            <i id="regEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+                        for="regPlate">Biển số xe đăng ký *</label>
+                    <div class="relative">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="car" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="regPlate" required
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/60 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm uppercase transition"
+                            placeholder="VD: 43C-123.45">
+                    </div>
+                </div>
+
+                <!-- Banner quy trình quẹt cấp thẻ từ RFID thật -->
+                <div
+                    class="p-3 bg-cyan-950/40 border border-cyan-500/30 rounded-xl flex items-start space-x-2.5 text-xs text-cyan-300">
+                    <i data-lucide="credit-card" class="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"></i>
+                    <div>
+                        <div class="font-bold text-white">Tích Hợp Thẻ Từ RFID Vật Lý</div>
+                        <div class="text-[11px] text-cyan-200/80 mt-0.5">Sau khi đăng ký thông tin & biển số xe, Admin sẽ quẹt 1 thẻ từ RFID trên đầu đọc để tích hợp trực tiếp vào tài khoản của bạn.</div>
+                    </div>
+                </div>
+
+                <button type="submit"
+                    class="w-full py-3 px-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center justify-center space-x-2">
+                    <span>Đăng ký Tài Khoản</span>
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                </button>
+
+                <div class="text-center pt-2">
+                    <p class="text-xs text-slate-400">
+                        Đã có tài khoản?
+                        <a href="#" onclick="toggleAuthForm(event, 'login')"
+                            class="text-cyan-400 hover:text-cyan-300 font-semibold transition">Đăng nhập</a>
+                    </p>
+                </div>
+            </form>
+        </div>
+
+        <!-- ================= VIEW DASHBOARD CHÍNH ================= -->
+        <div id="dashboardView" class="hidden space-y-6 transition-all duration-500">
+
+            <!-- Dashboard Top Bar -->
+            <div
+                class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="welcomeHeaderTitle" class="font-bold text-white text-base">Bảng Điều Khiển Bãi Đỗ Xe
+                        </h3>
+                    </div>
+                </div>
+                <div
+                    class="flex items-center space-x-3 w-full sm:w-auto justify-between sm:justify-end flex-wrap gap-2">
+                    <button id="btnAdminRefresh" onclick="refreshData()"
+                        class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 flex items-center space-x-1.5 transition">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Làm mới</span>
+                    </button>
+                    <button onclick="handleLogout()"
+                        class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-xs text-red-400 border border-red-500/30 flex items-center space-x-1.5 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Đăng xuất</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ADMIN NAVIGATION TABS -->
+            <div id="adminNavTabs"
+                class="hidden glass-card rounded-2xl p-2 flex flex-wrap gap-2 items-center justify-start border border-rose-500/20">
+                <button onclick="switchAdminTab('dashboard')" id="admin_tab_dashboard"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center space-x-1.5 transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Trang Chủ Admin</span>
+                </button>
+                <button onclick="switchAdminTab('users')" id="admin_tab_users"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="users" class="w-4 h-4"></i><span>Quản Lý Khách Hàng</span>
+                </button>
+                <button onclick="switchAdminTab('vehicles')" id="admin_tab_vehicles"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="car" class="w-4 h-4"></i><span>Thông Tin Xe & Thẻ Từ</span>
+                </button>
+                <button onclick="switchAdminTab('slots')" id="admin_tab_slots"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="map-pin" class="w-4 h-4"></i><span>Quản Lý Chỗ Đỗ</span>
+                </button>
+                <button onclick="switchAdminTab('revenue')" id="admin_tab_revenue"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="dollar-sign" class="w-4 h-4"></i><span>Thống Kê Doanh Thu</span>
+                </button>
+                <button onclick="switchAdminTab('logs')" id="admin_tab_logs"
+                    class="admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="history" class="w-4 h-4"></i><span>Nhật Ký Xe Ra Vào</span>
+                </button>
+            </div>
+
+            <!-- CUSTOMER NAVIGATION BAR -->
+            <div id="customerNavTabs"
+                class="hidden glass-card rounded-2xl p-2 flex flex-wrap gap-2 items-center justify-start">
+                <button onclick="switchCustomerTab('home')" id="tab_home"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 flex items-center space-x-1.5 transition">
+                    <i data-lucide="home" class="w-4 h-4"></i><span>Trang chủ</span>
+                </button>
+                <button onclick="switchCustomerTab('find')" id="tab_find"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="search" class="w-4 h-4"></i><span>Tìm vị trí đỗ</span>
+                </button>
+                <button onclick="switchCustomerTab('booking')" id="tab_booking"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="calendar-check" class="w-4 h-4"></i><span>Đặt chỗ</span>
+                </button>
+                <button onclick="switchCustomerTab('vehicle')" id="tab_vehicle"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="credit-card" class="w-4 h-4"></i><span>Xe & Thẻ Từ Của Tôi</span>
+                </button>
+                <button onclick="switchCustomerTab('history')" id="tab_history"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="history" class="w-4 h-4"></i><span>Lịch sử gửi xe</span>
+                </button>
+                <button onclick="switchCustomerTab('payment')" id="tab_payment"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="wallet" class="w-4 h-4"></i><span>Ví & Thanh toán</span>
+                </button>
+                <button onclick="switchCustomerTab('account')" id="tab_account"
+                    class="cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition">
+                    <i data-lucide="user-cog" class="w-4 h-4"></i><span>Tài khoản</span>
+                </button>
+            </div>
+
+            <!-- CONTAINER CHÍNH CHO CÁC VIEW -->
+            <div id="mainContentArea" class="space-y-6">
+
+                <!-- Stats Overview Cards -->
+                <div id="statsContainer" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="glass-card rounded-2xl p-4 border-l-4 border-l-blue-500">
+                        <div class="flex justify-between items-center text-slate-400 mb-1">
+                            <span class="text-xs font-medium">Tổng Chỗ Đỗ</span>
+                            <i data-lucide="layout-grid" class="w-4 h-4 text-blue-400"></i>
+                        </div>
+                        <div id="statTotalSlots" class="text-2xl font-bold text-white">4 Ô</div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 border-l-4 border-l-emerald-500">
+                        <div class="flex justify-between items-center text-slate-400 mb-1">
+                            <span class="text-xs font-medium">Chỗ Còn Trống</span>
+                            <i data-lucide="check-square" class="w-4 h-4 text-emerald-400"></i>
+                        </div>
+                        <div id="statAvailable" class="text-2xl font-bold text-emerald-400">0 Ô</div>
+                        <span class="text-[11px] text-emerald-400/80 mt-1 block">● Sẵn sàng đón xe</span>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 border-l-4 border-l-rose-500">
+                        <div class="flex justify-between items-center text-slate-400 mb-1">
+                            <span class="text-xs font-medium">Xe Đã Đỗ</span>
+                            <i data-lucide="car" class="w-4 h-4 text-rose-400"></i>
+                        </div>
+                        <div id="statOccupied" class="text-2xl font-bold text-rose-400">0 Ô</div>
+                        <span class="text-[11px] text-rose-400/80 mt-1 block">● Cảm biến ghi nhận</span>
+                    </div>
+
+                    <div id="statDailyTurnsCard" class="glass-card rounded-2xl p-4 border-l-4 border-l-cyan-500">
+                        <div class="flex justify-between items-center text-slate-400 mb-1">
+                            <span class="text-xs font-medium">Lượt Xe Trong Ngày</span>
+                            <i data-lucide="arrow-right-left" class="w-4 h-4 text-cyan-400"></i>
+                        </div>
+                        <div id="statDailyTurns" class="text-2xl font-bold text-white">0 Lượt</div>
+                        <span id="statDailyTurnsSub" class="text-[11px] text-cyan-400 mt-1 block">Tự động reset theo
+                            ngày mới</span>
+                    </div>
+                </div>
+
+                <!-- VIEW SƠ ĐỒ VÀ BẢNG ĐIỀU KHIỂN PHẦN CỨNG -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="parkingGridViewSection">
+
+                    <!-- Cột 1 & 2: Sơ đồ 4 vị trí xe trực tuyến -->
+                    <div id="parkingGridWrapper" class="lg:col-span-2 glass-card rounded-3xl p-6 transition-all">
+                        <div class="flex justify-between items-center mb-6">
+                            <div>
+                                <h4 class="font-bold text-white text-lg flex items-center space-x-2">
+                                    <i data-lucide="map-pin" class="w-5 h-5 text-cyan-400"></i>
+                                    <span id="gridSectionTitle">Sơ Đồ Vị Trí Xe Trực Tuyến</span>
+                                </h4>
+                                <p id="gridSectionDesc" class="text-xs text-slate-400"></p>
+                            </div>
+                            <div class="flex items-center space-x-3 text-xs">
+                                <span class="flex items-center space-x-1"><span
+                                        class="w-3 h-3 rounded-md bg-emerald-500/20 border border-emerald-500"></span><span
+                                        class="text-slate-300">Trống</span></span>
+                                <span class="flex items-center space-x-1"><span
+                                        class="w-3 h-3 rounded-md bg-rose-500/20 border border-rose-500"></span><span
+                                        class="text-slate-300">Có xe</span></span>
+                                <span class="flex items-center space-x-1"><span
+                                        class="w-3 h-3 rounded-md bg-amber-500/20 border border-amber-500"></span><span
+                                        class="text-amber-300">Xe của bạn</span></span>
+                            </div>
+                        </div>
+
+                        <!-- 4 Slots Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="slotsGrid"></div>
+                    </div>
+
+                    <!-- Cột 3: Bảng điều khiển Ngoại vi IoT (Barrier SG90 & Còi Buzzer) -->
+                    <div id="rightSidePanel" class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-5">
+                        <div>
+                            <div class="flex justify-between items-start mb-3">
+                                <div>
+                                    <h4 class="font-bold text-white text-lg flex items-center space-x-2">
+                                        <i data-lucide="sliders" class="w-5 h-5 text-cyan-400"></i>
+                                        <span>Điều Khiển Ngoại Vi IoT</span>
+                                    </h4>
+                                    <p class="text-xs text-slate-400">Điều khiển Servo Barrier & Còi Báo Động từ xa</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-3.5 mt-4">
+                                <!-- CỔNG VÀO (Servo 1 - PIN 41) -->
+                                <div class="bg-slate-900/70 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center space-x-2.5">
+                                            <div
+                                                class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                                                <i data-lucide="door-open" class="w-4 h-4"></i>
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-bold text-white">Cổng Vào (Servo 1 - PIN 41)
+                                                </div>
+                                                <div id="gateInStatus" class="text-[11px] text-slate-400">Đang đóng (0°)
+                                                    • LED PIN 38</div>
+                                            </div>
+                                        </div>
+                                        <span id="gateInBadge"
+                                            class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold border border-slate-700">ĐÓNG</span>
+                                    </div>
+                                    <div class="flex gap-2 pt-1">
+                                        <button onclick="controlGate(1, 'auto')"
+                                            class="w-1/2 py-2 rounded-xl text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition flex items-center justify-center space-x-1">
+                                            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                                            <span>Mở 5s</span>
+                                        </button>
+                                        <button onclick="controlGate(1, 'toggle')" id="btnGateInToggle"
+                                            class="w-1/2 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                            Giữ Mở
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- CỔNG RA (Servo 2 - PIN 42) -->
+                                <div class="bg-slate-900/70 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center space-x-2.5">
+                                            <div
+                                                class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                                                <i data-lucide="door-closed" class="w-4 h-4"></i>
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-bold text-white">Cổng Ra (Servo 2 - PIN 42)
+                                                </div>
+                                                <div id="gateOutStatus" class="text-[11px] text-slate-400">Đang đóng
+                                                    (0°) • LED PIN 45/46</div>
+                                            </div>
+                                        </div>
+                                        <span id="gateOutBadge"
+                                            class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold border border-slate-700">ĐÓNG</span>
+                                    </div>
+                                    <div class="flex gap-2 pt-1">
+                                        <button onclick="controlGate(2, 'auto')"
+                                            class="w-1/2 py-2 rounded-xl text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition flex items-center justify-center space-x-1">
+                                            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                                            <span>Mở 5s</span>
+                                        </button>
+                                        <button onclick="controlGate(2, 'toggle')" id="btnGateOutToggle"
+                                            class="w-1/2 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                            Giữ Mở
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- CÒI BÁO ĐỘNG (PIN 48) -->
+                                <div
+                                    class="bg-slate-900/70 border border-slate-800 p-3.5 rounded-2xl flex items-center justify-between">
+                                    <div class="flex items-center space-x-2.5">
+                                        <div
+                                            class="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                                            <i data-lucide="bell" class="w-4 h-4"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-xs font-bold text-white">Còi Báo Động (PIN 48)</div>
+                                            <div id="buzzerStatus" class="text-[11px] text-slate-400">Đang tắt</div>
+                                        </div>
+                                    </div>
+                                    <button onclick="toggleBuzzer()" id="btnBuzzer"
+                                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 border border-slate-700 transition">
+                                        Bật Còi
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DYNAMIC ADMIN VIEWS -->
+                <div id="adminDynamicView" class="hidden glass-card rounded-3xl p-6 space-y-6"></div>
+
+                <!-- DYNAMIC CUSTOMER VIEWS -->
+                <div id="customerDynamicView" class="hidden glass-card rounded-3xl p-6 space-y-6"></div>
+
+                <!-- Parking History Table (Nhật Ký Xe Ra Vào Thời Gian Thực) -->
+                <div id="logsTableSection" class="glass-card rounded-3xl p-6 space-y-4 overflow-hidden">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <h4 class="font-bold text-white text-lg flex items-center space-x-2">
+                            <i data-lucide="history" class="w-5 h-5 text-cyan-400"></i>
+                            <span id="logsTableTitle">Nhật Ký Xe Ra Vào Thời Gian Thực</span>
+                        </h4>
+                        <!-- BỘ LỌC XEM LẠI LỊCH SỬ THEO NGÀY (DÀNH CHO ADMIN) -->
+                        <div id="adminDateFilterWrapper" class="hidden items-center space-x-2 text-xs">
+                            <span class="text-slate-400">Xem ngày:</span>
+                            <input type="date" id="filterLogDate" onchange="renderLogs()"
+                                class="bg-slate-900 border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500">
+                            <button onclick="clearDateFilter()"
+                                class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded-xl border border-slate-700">Tất
+                                cả</button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr
+                                    class="text-xs font-semibold text-slate-400 border-b border-slate-800 uppercase tracking-wider">
+                                    <th class="pb-3 px-2">Ngày Quẹt Thẻ</th>
+                                    <th class="pb-3 px-2">Mã Thẻ RFID</th>
+                                    <th class="pb-3 px-2">Biển Số Xe</th>
+                                    <th class="pb-3 px-2">Chủ Xe</th>
+                                    <th class="pb-3 px-2">Vị Trí Đỗ</th>
+                                    <th class="pb-3 px-2">Giờ Vào</th>
+                                    <th class="pb-3 px-2">Giờ Ra</th>
+                                    <th class="pb-3 px-2">Phí Đỗ Xe</th>
+                                    <th class="pb-3 px-2">Trạng Thái</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTable" class="text-xs text-slate-300 divide-y divide-slate-800/60"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= MODAL CẤP THẺ TỪ THÀNH CÔNG KHI ĐĂNG KÝ ================= -->
+    <div id="cardIssuedModal"
+        class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div
+            class="glass-card max-w-md w-full rounded-3xl p-6 text-center space-y-5 shadow-2xl border border-cyan-500/40">
+            <div
+                class="w-14 h-14 rounded-2xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center mx-auto glow-effect">
+                <i data-lucide="sparkles" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h3 id="issuedModalTitle" class="text-xl font-bold text-white">Đăng Ký Tài Khoản Thành Công!</h3>
+                <p id="issuedModalDesc" class="text-xs text-slate-400 mt-1">Tài khoản & biển số xe đã sẵn sàng. Hãy đưa thẻ từ RFID cho Admin quẹt gán vào tài khoản!
+                </p>
+            </div>
+
+            <!-- Thẻ từ hiển thị trực quan -->
+            <div
+                class="rfid-real-card w-full h-44 rounded-2xl bg-gradient-to-tr from-cyan-600 via-sky-600 to-blue-700 p-4 flex flex-col justify-between text-white border border-cyan-300/40 relative overflow-hidden shadow-2xl mx-auto text-left">
+                <div class="absolute -right-8 -bottom-8 w-32 h-32 rounded-full bg-white/10 blur-md pointer-events-none">
+                </div>
+                <div class="flex justify-between items-start">
+                    <div class="flex items-center space-x-2">
+                        <div
+                            class="w-8 h-6 rounded bg-amber-300 border border-amber-400 flex items-center justify-center shadow-inner">
+                            <div class="w-5 h-4 border border-amber-600/60 rounded-sm"></div>
+                        </div>
+                        <span class="text-xs font-bold tracking-widest text-cyan-100">SMART PARKING CARD</span>
+                    </div>
+                    <i data-lucide="wifi" class="w-5 h-5 text-cyan-100 rotate-90"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] text-cyan-200 uppercase tracking-wider">Biển Số Xe Đăng Ký</div>
+                    <div id="issuedModalPlate" class="text-lg font-black tracking-wider text-white drop-shadow">
+                        43C-123.45</div>
+                </div>
+                <div
+                    class="flex justify-between items-center text-[10px] text-cyan-100 border-t border-cyan-400/30 pt-2">
+                    <span>Mã Thẻ: <strong id="issuedModalUid"
+                            class="text-white text-xs font-mono">B4D2981F</strong></span>
+                    <span id="issuedModalOwner" class="font-bold">Nguyễn Văn A</span>
+                </div>
+            </div>
+
+            <div class="text-xs text-slate-300 bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-left">
+                <span class="text-emerald-400 font-bold">● Quà tặng mở tài khoản:</span> Tặng ngay <strong
+                    class="text-white">150.000 VNĐ</strong> vào ví điện tử để gửi xe!
+            </div>
+
+            <button onclick="closeCardIssuedModal()"
+                class="w-full py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-lg shadow-cyan-500/25 transition">
+                Bắt Đầu Sử Dụng Ngay
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= MODAL ADMIN QUẸT & GÁN THẺ RFID TRỰC TIẾP ================= -->
+    <div id="cardEnrollModal"
+        class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div
+            class="glass-card max-w-lg w-full rounded-3xl p-6 space-y-5 shadow-2xl border border-cyan-500/40 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-start">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center">
+                        <i data-lucide="scan-line" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Quẹt & Tích Hợp Thẻ Từ RFID</h3>
+                        <p class="text-xs text-slate-400">Gán thẻ vật lý thật cho khách hàng đã đăng ký</p>
+                    </div>
+                </div>
+                <button onclick="closeCardEnrollModal()"
+                    class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Thông tin người nhận thẻ -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                    <div class="text-slate-400 text-[11px]">Khách hàng</div>
+                    <div id="enrollModalOwner" class="font-bold text-white mt-0.5">--</div>
+                    <div id="enrollModalUsername" class="text-[11px] text-cyan-400 font-mono">@user</div>
+                </div>
+                <div>
+                    <div class="text-slate-400 text-[11px]">Biển số & Thẻ hiện tại</div>
+                    <div id="enrollModalPlate" class="font-bold text-white font-mono mt-0.5">--</div>
+                    <div id="enrollModalCurrentUid" class="text-[11px] text-amber-400 font-mono">Chưa cấp thẻ</div>
+                </div>
+            </div>
+
+            <!-- Khu vực 1: Bật chế độ chờ quẹt trên đầu đọc ESP32 -->
+            <div class="bg-gradient-to-br from-cyan-950/60 to-slate-900 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Cách A: Quẹt Thẻ Trên Đầu Đọc ESP32</span>
+                    <span id="enrollWaitCountdown" class="hidden text-[11px] font-mono font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full">60s</span>
+                </div>
+                <div id="enrollWaitStatusBox" class="text-xs text-slate-300 leading-relaxed">
+                    Bấm nút bên dưới rồi đưa 1 trong 4 chiếc thẻ từ của bạn chạm vào đầu đọc RFID (Cổng Vào hoặc Cổng Ra). Hệ thống sẽ chỉ lấy mã UID để gán thẻ mà <strong class="text-white">không mở barrier</strong>.
+                </div>
+                <div id="enrollResultBanner" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+                <div class="flex space-x-2">
+                    <button id="btnStartHwEnroll" onclick="startHardwareCardEnroll()"
+                        class="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-lg shadow-cyan-500/20 transition flex items-center justify-center space-x-2">
+                        <i data-lucide="radio" class="w-4 h-4"></i>
+                        <span>Bật Chờ Quẹt Thẻ (60s)</span>
+                    </button>
+                    <button id="btnCancelHwEnroll" onclick="cancelHardwareCardEnroll()"
+                        class="hidden py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                        Hủy chờ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Khu vực 2: Chọn nhanh từ danh sách thẻ đã quẹt hoặc nhập tay -->
+            <div class="space-y-3">
+                <div class="text-xs font-bold text-slate-300 uppercase tracking-wider">Cách B: Chọn Nhanh Thẻ Từ Đã Có / Nhập UID</div>
+                <div id="enrollKnownCardsList" class="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1"></div>
+                <div class="flex space-x-2 pt-1">
+                    <input type="text" id="enrollManualUidInput" placeholder="Hoặc nhập mã UID (VD: D43D1005)"
+                        class="flex-1 px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white font-mono uppercase focus:outline-none focus:border-cyan-500">
+                    <button onclick="assignCardManual()"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shrink-0">
+                        Gán Mã Này
+                    </button>
+                </div>
+                <div id="enrollUnassignWrapper" class="hidden pt-1 flex justify-between items-center border-t border-slate-800">
+                    <span class="text-[11px] text-slate-400">Thu hồi thẻ đang cấp để dùng cho người khác:</span>
+                    <button onclick="unassignUserCard()"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition">
+                        Gỡ Thẻ Hiện Tại
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL ADMIN NẠP TIỀN VÍ KHÁCH HÀNG ================= -->
+    <div id="adminTopupModal"
+        class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div
+            class="glass-card max-w-md w-full rounded-3xl p-6 space-y-5 shadow-2xl border border-emerald-500/40">
+            <div class="flex justify-between items-start">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                        <i data-lucide="wallet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Nạp Tiền Ví Khách Hàng</h3>
+                        <p class="text-xs text-slate-400">Chỉ Quản trị viên (Admin) được phép cấp số dư</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminTopupModal()"
+                    class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Khách hàng:</span>
+                    <span id="topupModalFullName" class="font-bold text-white">--</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Tài khoản / Biển số:</span>
+                    <span id="topupModalUserMeta" class="font-mono text-cyan-300">--</span>
+                </div>
+                <div class="flex justify-between border-t border-slate-800 pt-2">
+                    <span class="text-slate-400">Số dư hiện tại:</span>
+                    <span id="topupModalCurrentBalance" class="font-bold text-emerald-400">0 VNĐ</span>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <div class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Chọn nhanh mệnh giá nạp</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="selectTopupPreset(20000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">20.000 đ</button>
+                    <button type="button" onclick="selectTopupPreset(50000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">50.000 đ</button>
+                    <button type="button" onclick="selectTopupPreset(100000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">100.000 đ</button>
+                    <button type="button" onclick="selectTopupPreset(200000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">200.000 đ</button>
+                    <button type="button" onclick="selectTopupPreset(500000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">500.000 đ</button>
+                    <button type="button" onclick="selectTopupPreset(1000000)" class="py-2 rounded-xl bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition">1.000.000 đ</button>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider" for="adminTopupAmountInput">Số tiền muốn nạp (VNĐ)</label>
+                <input type="number" id="adminTopupAmountInput" min="1000" step="1000" value="50000"
+                    oninput="updateTopupPreview()"
+                    class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm font-bold text-emerald-400 font-mono focus:outline-none focus:border-emerald-500">
+                <div class="text-[11px] text-slate-400">Số dư sau khi nạp: <strong id="topupModalAfterBalance" class="text-white">50.000 VNĐ</strong></div>
+            </div>
+
+            <div class="flex space-x-3 pt-1">
+                <button type="button" onclick="closeAdminTopupModal()"
+                    class="w-1/2 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Hủy</button>
+                <button type="button" onclick="confirmAdminTopup()"
+                    class="w-1/2 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition">Xác Nhận Nạp Tiền</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL THANH TOÁN ================= -->
+    <div id="paymentModal"
+        class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div
+            class="glass-card max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-700">
+            <div
+                class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
+                <i data-lucide="qr-code" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Xác Nhận Thanh Toán Trừ Ví</h3>
+            <div
+                class="text-xs text-slate-300 space-y-2 text-left bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                <div class="flex justify-between"><span>Biển số xe:</span><span id="modalPlate"
+                        class="font-bold text-white"></span></div>
+                <div class="flex justify-between"><span>Vị trí đỗ:</span><span id="modalSlot"
+                        class="font-bold text-cyan-400"></span></div>
+                <div class="flex justify-between"><span>Thời gian gửi:</span><span id="modalDuration"
+                        class="text-slate-300"></span></div>
+                <div class="flex justify-between border-t border-slate-800 pt-2"><span
+                        class="font-semibold text-white">Tổng tiền:</span><span id="modalFee"
+                        class="font-bold text-emerald-400 text-sm"></span></div>
+            </div>
+            <div class="flex space-x-3 pt-2">
+                <button onclick="closePaymentModal()"
+                    class="w-1/2 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Hủy</button>
+                <button onclick="processPayment()"
+                    class="w-1/2 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-lg shadow-emerald-500/20 transition">Thanh
+                    Toán</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT HỆ THỐNG TOÀN DIỆN ================= -->
+    <script>
+        // CẤU HÌNH KẾT NỐI BACKEND STANDALONE .NET 9 & MQTT BROKER (Hỗ trợ cả Local, LAN & Ngrok HTTPS/WSS)
+        const isHttpServed = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        const isHttps = window.location.protocol === 'https:';
+        const host = window.location.hostname || '127.0.0.1';
+        const CONFIG = {
+            API_URL: isHttpServed ? `${window.location.origin}/api` : `http://${host}:5000/api`,
+            WS_URL: isHttpServed
+                ? `${isHttps ? 'wss' : 'ws'}://${window.location.host}/ws`
+                : `ws://${host}:5000/ws`,
+            OPEN_TIME_MS: 5000
+        };
+
+        // Trạng thái dữ liệu hệ thống
+        const defaultSlots = [
+            { id: 'S1', name: 'Ô số 1', slot_code: 'S1', occupied: false, dist: 180, plate: '', time: '', timestamp: null, owner: null, ledPin: 17 },
+            { id: 'S2', name: 'Ô số 2', slot_code: 'S2', occupied: false, dist: 180, plate: '', time: '', timestamp: null, owner: null, ledPin: 18 },
+            { id: 'S3', name: 'Ô số 3', slot_code: 'S3', occupied: false, dist: 180, plate: '', time: '', timestamp: null, owner: null, ledPin: 39 },
+            { id: 'S4', name: 'Ô số 4', slot_code: 'S4', occupied: false, dist: 180, plate: '', time: '', timestamp: null, owner: null, ledPin: 40 }
+        ];
+
+        let rawSavedSlots = null;
+        try {
+            rawSavedSlots = JSON.parse(localStorage.getItem('smart_parking_slots'));
+            if (rawSavedSlots && (!rawSavedSlots[0]?.slot_code || !rawSavedSlots[0]?.ledPin)) {
+                localStorage.removeItem('smart_parking_slots');
+                rawSavedSlots = null;
+            }
+        } catch (e) { }
+        let slots = rawSavedSlots || defaultSlots;
+        let logs = JSON.parse(localStorage.getItem('smart_parking_logs')) || [];
+        let registeredUsers = JSON.parse(localStorage.getItem('smart_parking_users')) || [
+            { username: 'admin', password: '123456', full_name: 'Quản trị viên', role: 'admin', balance: 500000, license_plate: 'ADMIN-CAR', card_uid: 'F4E5D6C7' },
+            { username: 'loc', password: '123654', full_name: 'Nguyễn Tấn Lộc', role: 'user', balance: 150000, license_plate: '51F-123.45', card_uid: 'C3BD3603' },
+            { username: 'bi', password: '123456', full_name: 'Trần Văn Bi', role: 'user', balance: 200000, license_plate: '43B-999.88', card_uid: '53E72A03' }
+        ];
+        let userVehicles = JSON.parse(localStorage.getItem('smart_parking_vehicles')) || [
+            { plate: '51F-123.45', owner: 'loc', card_uid: 'C3BD3603' },
+            { plate: '43B-999.88', owner: 'bi', card_uid: '53E72A03' }
+        ];
+
+        let selectedSlotIndex = null;
+        let currentUserRole = 'user';
+        let currentUsername = '';
+        let currentUserObj = null;
+
+        let gateInState = false;
+        let gateOutState = false;
+        let buzzerState = false;
+        let gateInAutoTimer = null;
+        let gateOutAutoTimer = null;
+
+        let currentCustomerTab = 'home';
+        let currentAdminTab = 'dashboard';
+        let wsConnection = null;
+        let backendCards = [];
+        let enrollModalUsername = null;
+        let topupModalUsername = null;
+        let enrollWaitingTimer = null;
+        let enrollSecondsLeft = 0;
+
+        // Lưu dữ liệu vào LocalStorage làm fallback
+        function saveSystemData() {
+            localStorage.setItem('smart_parking_slots', JSON.stringify(slots));
+            localStorage.setItem('smart_parking_logs', JSON.stringify(logs));
+            localStorage.setItem('smart_parking_users', JSON.stringify(registeredUsers));
+            localStorage.setItem('smart_parking_vehicles', JSON.stringify(userVehicles));
+            updateAllRealtimeViews();
+        }
+
+        // ================= KẾT NỐI WEBSOCKET REALTIME VỚI BACKEND =================
+        function initWebSocket() {
+            try {
+                wsConnection = new WebSocket(CONFIG.WS_URL);
+
+                wsConnection.onopen = () => {
+                    console.log('[WEBSOCKET] Đã kết nối thành công tới Backend .NET!');
+                    const pingDot = document.getElementById('gatewayPingDot');
+                    const statusTxt = document.getElementById('gatewayStatusTxt');
+                    if (pingDot) { pingDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping'; }
+                    if (statusTxt) { statusTxt.textContent = 'Online (Realtime Live)'; statusTxt.className = 'text-emerald-400 font-semibold'; }
+                    syncFromBackend();
+                };
+
+                wsConnection.onmessage = (event) => {
+                    try {
+                        const packet = JSON.parse(event.data);
+                        handleRealtimePacket(packet);
+                    } catch (e) {
+                        console.error('[WS PARSE ERROR]', e);
+                    }
+                };
+
+                wsConnection.onclose = () => {
+                    console.warn('[WEBSOCKET] Mất kết nối. Đang thử kết nối lại sau 3 giây...');
+                    const pingDot = document.getElementById('gatewayPingDot');
+                    const statusTxt = document.getElementById('gatewayStatusTxt');
+                    if (pingDot) { pingDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400'; }
+                    if (statusTxt) { statusTxt.textContent = 'Đang kết nối lại...'; statusTxt.className = 'text-amber-400 font-semibold'; }
+                    setTimeout(initWebSocket, 3000);
+                };
+
+                wsConnection.onerror = (err) => {
+                    console.warn('[WEBSOCKET ERROR]', err);
+                };
+            } catch (e) {
+                console.warn('[WS INIT FAILED]', e);
+                setTimeout(initWebSocket, 4000);
+            }
+        }
+
+        // Xử lý gói tin thời gian thực từ Backend phát xuống
+        function handleRealtimePacket(packet) {
+            const ev = packet.event || packet.Event;
+            const data = packet.data || packet.Data;
+
+            if (ev === 'INIT_STATE') {
+                if (data && data.slots) applyBackendSlots(data.slots);
+                updateAllRealtimeViews();
+            }
+            else if (ev === 'SLOTS_STATE') {
+                applyBackendSlots(data);
+                updateAllRealtimeViews();
+            }
+            else if (ev === 'SLOT_UPDATE') {
+                // { slot_code: "S1", status: "occupied"|"free"|"obstacle"|"assigned", distance: 8, occupant: "...", license_plate: "...", is_valid: true|false, warning: "..." }
+                const slotCode = data.slot_code || data.slotCode;
+                const idx = slots.findIndex(s => s.slot_code === slotCode);
+                if (idx >= 0) {
+                    slots[idx].status = data.status || (data.occupied ? 'occupied' : 'free');
+                    slots[idx].occupied = (data.status === 'occupied');
+                    slots[idx].isObstacle = (data.status === 'obstacle');
+                    slots[idx].isAssigned = (data.status === 'assigned');
+                    slots[idx].dist = data.distance !== undefined ? data.distance : slots[idx].dist;
+                    slots[idx].warning = data.warning || null;
+                    if (data.status === 'occupied' || data.status === 'assigned') {
+                        slots[idx].plate = data.license_plate || data.occupant || '';
+                    } else {
+                        slots[idx].plate = '';
+                        if (data.status === 'free') {
+                            slots[idx].owner = null;
+                            slots[idx].warning = null;
+                        }
+                    }
+                    saveSystemData();
+                    updateAllRealtimeViews();
+                }
+            }
+            else if (ev === 'SCAN_EVENT') {
+                handleScanEventRealtime(data);
+            }
+            else if (ev === 'BARRIER_CONTROL') {
+                // { gate: 1|2, command: "auto"|"open"|"close" }
+                handleBarrierRealtime(data);
+            }
+            else if (ev === 'BUZZER_CONTROL') {
+                buzzerState = (data.state === 'on');
+                updateBuzzerUI();
+            }
+            else if (ev === 'USER_UPDATE') {
+                const idx = registeredUsers.findIndex(u => u.username === data.username);
+                if (idx >= 0) registeredUsers[idx] = data;
+                else registeredUsers.push(data);
+                rebuildVehiclesFromUsers();
+                localStorage.setItem('smart_parking_users', JSON.stringify(registeredUsers));
+
+                if (currentUserObj && currentUserObj.username === data.username) {
+                    currentUserObj = data;
+                    localStorage.setItem('smart_parking_current_user', JSON.stringify(currentUserObj));
+                    if (currentCustomerTab === 'payment') renderPaymentView(document.getElementById('customerDynamicView'));
+                    else if (currentCustomerTab === 'vehicle') renderVehicleInfoView(document.getElementById('customerDynamicView'));
+                    else if (currentCustomerTab === 'account') renderAccountView(document.getElementById('customerDynamicView'));
+                }
+                if (currentUserRole === 'admin' && currentAdminTab === 'users') {
+                    renderAdminUserManagement(document.getElementById('adminDynamicView'));
+                } else if (currentUserRole === 'admin' && currentAdminTab === 'vehicles') {
+                    renderAdminVehicleManagement(document.getElementById('adminDynamicView'));
+                }
+            }
+            else if (ev === 'USERS_UPDATED') {
+                if (Array.isArray(data)) {
+                    registeredUsers = data;
+                    rebuildVehiclesFromUsers();
+                    localStorage.setItem('smart_parking_users', JSON.stringify(registeredUsers));
+                    if (currentUserRole === 'admin' && currentAdminTab === 'users') {
+                        renderAdminUserManagement(document.getElementById('adminDynamicView'));
+                    } else if (currentUserRole === 'admin' && currentAdminTab === 'vehicles') {
+                        renderAdminVehicleManagement(document.getElementById('adminDynamicView'));
+                    }
+                }
+            }
+            else if (ev === 'CARDS_UPDATED') {
+                if (Array.isArray(data)) {
+                    backendCards = data;
+                    if (enrollModalUsername) renderEnrollKnownCards();
+                }
+            }
+            else if (ev === 'CARD_ENROLL_RESULT') {
+                handleCardEnrollRealtime(data);
+            }
+        }
+
+        function applyBackendSlots(backendSlots) {
+            if (!Array.isArray(backendSlots)) return;
+            const pins = [17, 18, 39, 40];
+            backendSlots.forEach((bs, i) => {
+                if (!slots[i]) {
+                    slots[i] = { id: `S${i + 1}`, name: `Ô số ${i + 1}`, slot_code: `S${i + 1}`, status: 'free', occupied: false, dist: 180, plate: '', time: '', timestamp: null, owner: null, ledPin: pins[i] };
+                }
+                slots[i].slot_code = bs.slot_code || `S${i + 1}`;
+                slots[i].name = `Ô số ${i + 1}`;
+                slots[i].ledPin = pins[i];
+                slots[i].status = bs.status || (bs.occupied ? 'occupied' : 'free');
+                slots[i].occupied = (bs.status === 'occupied');
+                slots[i].isObstacle = (bs.status === 'obstacle');
+                slots[i].isAssigned = (bs.status === 'assigned');
+                slots[i].dist = bs.current_distance !== undefined ? bs.current_distance : slots[i].dist;
+                slots[i].warning = bs.warning || null;
+                if (bs.status === 'occupied' || bs.status === 'assigned') {
+                    slots[i].plate = bs.license_plate || bs.occupant || '';
+                } else {
+                    slots[i].plate = '';
+                    if (bs.status === 'free') {
+                        slots[i].owner = null;
+                        slots[i].warning = null;
+                    }
+                }
+            });
+            saveSystemData();
+        }
+
+        function handleScanEventRealtime(data) {
+            playAudioBeep(2, 180);
+            const gate = data.gate || 1;
+            const uid = data.uid || '';
+            const plate = data.license_plate || data.licensePlate || 'Xe ' + uid;
+
+            if (data.status === 'success') {
+                if (gate === 1) {
+                    showToast(`[CỔNG VÀO] Chào mừng xe ${plate} (Thẻ: ${uid}) vào bãi! Mời đỗ ô ${(data.slot_code || '').toUpperCase()}`, "success");
+                    setGateUIState(1, true);
+                    setTimeout(() => setGateUIState(1, false), CONFIG.OPEN_TIME_MS);
+                } else {
+                    const feeStr = (data.total_fee ?? 5000).toLocaleString('vi-VN') + ' VNĐ';
+                    showToast(`[CỔNG RA] Xe ${plate} thanh toán ${feeStr}. Cổng mở 5s!`, "success");
+                    setGateUIState(2, true);
+                    setTimeout(() => setGateUIState(2, false), CONFIG.OPEN_TIME_MS);
+                }
+            } else {
+                showToast(`[LỖI QUẸT THẺ] ${data.message || 'Từ chối thẻ!'}`, "error");
+            }
+            syncFromBackend();
+        }
+
+        function handleBarrierRealtime(data) {
+            const gate = data.gate || 1;
+            const cmd = data.command || 'auto';
+            if (cmd === 'open') {
+                setGateUIState(gate, true);
+            } else if (cmd === 'close') {
+                setGateUIState(gate, false);
+            } else if (cmd === 'auto') {
+                setGateUIState(gate, true);
+                setTimeout(() => setGateUIState(gate, false), CONFIG.OPEN_TIME_MS);
+            }
+        }
+
+        function setGateUIState(gate, isOpen) {
+            if (gate === 1) {
+                gateInState = isOpen;
+                const status = document.getElementById('gateInStatus');
+                const badge = document.getElementById('gateInBadge');
+                const btnToggle = document.getElementById('btnGateInToggle');
+                if (status) status.textContent = isOpen ? 'Đang mở (90°) • LED PIN 38' : 'Đang đóng (0°) • LED PIN 38';
+                if (badge) {
+                    badge.textContent = isOpen ? 'ĐANG MỞ (90°)' : 'ĐÓNG (0°)';
+                    badge.className = isOpen ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30' : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold border border-slate-700';
+                }
+                if (btnToggle) btnToggle.textContent = isOpen ? 'Hạ Đóng' : 'Giữ Mở';
+            } else {
+                gateOutState = isOpen;
+                const status = document.getElementById('gateOutStatus');
+                const badge = document.getElementById('gateOutBadge');
+                const btnToggle = document.getElementById('btnGateOutToggle');
+                if (status) status.textContent = isOpen ? 'Đang mở (90°) • LED PIN 45' : 'Đang đóng (0°) • LED PIN 46';
+                if (badge) {
+                    badge.textContent = isOpen ? 'ĐANG MỞ (90°)' : 'ĐÓNG (0°)';
+                    badge.className = isOpen ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30' : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold border border-slate-700';
+                }
+                if (btnToggle) btnToggle.textContent = isOpen ? 'Hạ Đóng' : 'Giữ Mở';
+            }
+        }
+
+        // ================= ĐỒNG BỘ DỮ LIỆU VỚI BACKEND =================
+        async function syncFromBackend() {
+            try {
+                // 1. Tải trạng thái các ô đỗ
+                const resSlots = await fetch(`${CONFIG.API_URL}/slots`);
+                if (resSlots.ok) {
+                    const data = await resSlots.json();
+                    if (data && data.data) applyBackendSlots(data.data);
+                }
+
+                // 2. Tải danh sách nhật ký (Admin xem tất cả; Khách hàng chỉ lấy nhật ký xe của chính mình)
+                if (currentUsername) {
+                    const logsUrl = (currentUserRole === 'admin')
+                        ? `${CONFIG.API_URL}/logs`
+                        : `${CONFIG.API_URL}/logs?username=${encodeURIComponent(currentUsername)}`;
+                    const resLogs = await fetch(logsUrl);
+                    if (resLogs.ok) {
+                        const data = await resLogs.json();
+                        if (data && data.data && Array.isArray(data.data)) {
+                            logs = data.data;
+                            if (currentUserRole === 'admin') {
+                                localStorage.setItem('smart_parking_logs', JSON.stringify(logs));
+                            }
+                        }
+                    }
+                }
+
+                // 3. Tải danh sách người dùng & thẻ vật lý
+                const resUsers = await fetch(`${CONFIG.API_URL}/users`);
+                if (resUsers.ok) {
+                    const data = await resUsers.json();
+                    if (data && data.data) {
+                        registeredUsers = data.data;
+                        rebuildVehiclesFromUsers();
+                        localStorage.setItem('smart_parking_users', JSON.stringify(registeredUsers));
+                        if (currentUserObj) {
+                            const updatedMe = registeredUsers.find(u => u.username === currentUserObj.username);
+                            if (updatedMe) {
+                                currentUserObj = updatedMe;
+                                localStorage.setItem('smart_parking_current_user', JSON.stringify(currentUserObj));
+                            }
+                        }
+                    }
+                }
+
+                const resCards = await fetch(`${CONFIG.API_URL}/cards`);
+                if (resCards.ok) {
+                    const data = await resCards.json();
+                    if (data && Array.isArray(data.data)) {
+                        backendCards = data.data;
+                    }
+                }
+
+                if (currentUserRole === 'admin') {
+                    if (currentAdminTab === 'users') renderAdminUserManagement(document.getElementById('adminDynamicView'));
+                    else if (currentAdminTab === 'vehicles') renderAdminVehicleManagement(document.getElementById('adminDynamicView'));
+                } else {
+                    if (currentCustomerTab === 'vehicle') renderVehicleInfoView(document.getElementById('customerDynamicView'));
+                    else if (currentCustomerTab === 'account') renderAccountView(document.getElementById('customerDynamicView'));
+                }
+
+                updateAllRealtimeViews();
+            } catch (e) {
+                console.warn('[SYNC ERROR] Dùng dữ liệu bộ nhớ đệm cục bộ:', e.message);
+                updateAllRealtimeViews();
+            }
+        }
+
+        function updateAllRealtimeViews() {
+            renderSlots();
+            renderLogs();
+            updateDailyTurnsStat();
+            const statTotalEl = document.getElementById('statTotalSlots');
+            if (statTotalEl) statTotalEl.textContent = `${slots.length} Ô`;
+        }
+
+        function updateDailyTurnsStat() {
+            const statDailyTurns = document.getElementById('statDailyTurns');
+            const statDailyTurnsSub = document.getElementById('statDailyTurnsSub');
+            if (!statDailyTurns) return;
+
+            const now = new Date();
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const todayDisplay = now.toLocaleDateString('vi-VN');
+
+            const todayTurns = logs.filter(log => {
+                if (!log.dateKey) return true;
+                return log.dateKey === todayStr;
+            }).length;
+
+            statDailyTurns.textContent = `${todayTurns} Lượt`;
+            if (statDailyTurnsSub) {
+                statDailyTurnsSub.textContent = `Hôm nay (${todayDisplay}) - Reset tự động`;
+            }
+        }
+
+        // ================= KHỞI TẠO ỨNG DỤNG =================
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            initWebSocket();
+
+            // Tự động khôi phục phiên đăng nhập đã lưu
+            const savedUser = localStorage.getItem('smart_parking_current_user');
+            if (savedUser) {
+                try {
+                    currentUserObj = JSON.parse(savedUser);
+                    currentUsername = currentUserObj.username;
+                    currentUserRole = currentUserObj.role || 'user';
+
+                    document.getElementById('loginView').classList.add('hidden');
+                    document.getElementById('dashboardView').classList.remove('hidden');
+                    applyRoleBasedUI();
+                } catch (e) { }
+            }
+
+            syncFromBackend();
+        });
+
+        // Ẩn/hiện mật khẩu
+        function togglePassword(inputId = 'password', iconId = 'eyeIcon') {
+            const passwordInput = document.getElementById(inputId);
+            const eyeIcon = document.getElementById(iconId);
+            if (!passwordInput || !eyeIcon) return;
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        // Chuyển đổi giữa Đăng nhập & Đăng ký
+        function toggleAuthForm(event, type) {
+            if (event) event.preventDefault();
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const formTitle = document.getElementById('authFormTitle');
+            const formDesc = document.getElementById('authFormDesc');
+
+            if (type === 'register') {
+                loginForm.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                formTitle.textContent = "Đăng ký Tài khoản & Cấp Thẻ Từ";
+                formDesc.textContent = "Đăng ký tài khoản để được cấp ngay 01 Thẻ từ RFID thông minh";
+            } else {
+                registerForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+                formTitle.textContent = "Đăng nhập Hệ thống Bãi xe";
+                formDesc.textContent = "Vui lòng đăng nhập tài khoản của bạn để tiếp tục";
+            }
+            lucide.createIcons();
+        }
+
+        // ================= XỬ LÝ ĐĂNG KÝ (CẤP THẺ TỪ TỰ ĐỘNG) =================
+        async function handleRegister(event) {
+            event.preventDefault();
+            const username = document.getElementById('regUsername').value.trim().toLowerCase();
+            const fullName = document.getElementById('regFullName').value.trim() || username;
+            const password = document.getElementById('regPassword').value.trim();
+            const plate = document.getElementById('regPlate').value.trim().toUpperCase();
+
+            if (!username || !password || !plate) {
+                showToast("Vui lòng điền đầy đủ thông tin bắt buộc (*)", "error");
+                return;
+            }
+
+            // Gửi lên Backend để lưu và cấp thẻ từ chuẩn
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username,
+                        password: password,
+                        fullName: fullName,
+                        licensePlate: plate
+                    })
+                });
+
+                const resData = await res.json();
+                if (!res.ok || resData.status === 'error') {
+                    showToast(resData.message || "Tên đăng nhập đã tồn tại!", "error");
+                    return;
+                }
+
+                // Đăng ký thành công!
+                const cardUid = (resData.user && resData.user.card_uid) ? resData.user.card_uid : '';
+
+                // Cập nhật local cache
+                registeredUsers.push(resData.user || { username, password, full_name: fullName, role: 'user', balance: 150000, license_plate: plate, card_uid: cardUid });
+                rebuildVehiclesFromUsers();
+                saveSystemData();
+
+                // Hiển thị Modal thông báo đăng ký & trạng thái thẻ
+                showCardIssuedModal(cardUid, plate, fullName);
+
+            } catch (err) {
+                console.warn('[REG FALLBACK] Backend offline:', err);
+                const cardUid = '';
+
+                registeredUsers.push({ username, password, full_name: fullName, role: 'user', balance: 150000, license_plate: plate, card_uid: cardUid });
+                rebuildVehiclesFromUsers();
+                saveSystemData();
+
+                showCardIssuedModal(cardUid, plate, fullName);
+            }
+        }
+
+        function rebuildVehiclesFromUsers() {
+            const mapped = registeredUsers
+                .filter(u => u.license_plate)
+                .map(u => ({
+                    plate: u.license_plate,
+                    owner: u.username,
+                    full_name: u.full_name || u.username,
+                    card_uid: u.card_uid || ''
+                }));
+            if (mapped.length > 0) {
+                userVehicles = mapped;
+                localStorage.setItem('smart_parking_vehicles', JSON.stringify(userVehicles));
+            }
+        }
+
+        function showCardIssuedModal(cardUid, plate, owner) {
+            const titleEl = document.getElementById('issuedModalTitle');
+            const descEl = document.getElementById('issuedModalDesc');
+            document.getElementById('issuedModalPlate').textContent = plate;
+            document.getElementById('issuedModalUid').textContent = cardUid ? cardUid : 'CHỜ QUẸT CẤP THẺ';
+            document.getElementById('issuedModalOwner').textContent = owner;
+            if (titleEl && descEl) {
+                if (cardUid) {
+                    titleEl.textContent = 'Đăng Ký & Tích Hợp Thẻ Thành Công!';
+                    descEl.textContent = 'Thông tin tài khoản và biển số xe đã được tích hợp trực tiếp vào thẻ từ RFID.';
+                } else {
+                    titleEl.textContent = 'Đăng Ký Thành Công — Chờ Cấp Thẻ!';
+                    descEl.textContent = 'Tài khoản & biển số xe đã lưu. Vui lòng đưa 1 thẻ từ vật lý cho Admin quẹt trên đầu đọc RFID để tích hợp vào tài khoản!';
+                }
+            }
+            document.getElementById('cardIssuedModal').classList.remove('hidden');
+            lucide.createIcons();
+            playAudioBeep(3, 150);
+        }
+
+        function closeCardIssuedModal() {
+            document.getElementById('cardIssuedModal').classList.add('hidden');
+            toggleAuthForm(null, 'login');
+            const regUser = document.getElementById('regUsername').value.trim().toLowerCase();
+            document.getElementById('username').value = regUser;
+            document.getElementById('password').value = '';
+            showToast("Đã cấp thẻ từ thành công! Vui lòng đăng nhập.", "success");
+        }
+
+        // ================= XỬ LÝ ĐĂNG NHẬP =================
+        async function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('username').value.trim().toLowerCase();
+            const password = document.getElementById('password').value.trim();
+
+            if (username === '' || password === '') {
+                showToast("Vui lòng điền đầy đủ tên đăng nhập và mật khẩu!", "error");
+                return;
+            }
+
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    currentUserObj = data.user;
+                    currentUsername = currentUserObj.username;
+                    currentUserRole = currentUserObj.role || 'user';
+                } else {
+                    // Fallback local
+                    loginWithLocalData(username, password);
+                    return;
+                }
+            } catch (err) {
+                console.warn('[LOGIN FALLBACK] Dùng xác thực cục bộ:', err);
+                loginWithLocalData(username, password);
+                return;
+            }
+
+            proceedLoginSuccess();
+        }
+
+        function loginWithLocalData(username, password) {
+            if (username === 'admin' && password === '123456') {
+                currentUserRole = 'admin';
+                currentUsername = 'admin';
+                currentUserObj = { username: 'admin', role: 'admin', full_name: 'Quản trị viên', balance: 500000, card_uid: 'F4E5D6C7', license_plate: 'ADMIN-CAR' };
+            } else {
+                registeredUsers = JSON.parse(localStorage.getItem('smart_parking_users')) || registeredUsers;
+                const matchedUser = registeredUsers.find(u => u.username === username && u.password === password);
+                if (!matchedUser) {
+                    showToast("Sai tên đăng nhập hoặc mật khẩu!", "error");
+                    return;
+                }
+                currentUserRole = matchedUser.role || 'user';
+                currentUsername = matchedUser.username;
+                currentUserObj = matchedUser;
+            }
+            proceedLoginSuccess();
+        }
+
+        function proceedLoginSuccess() {
+            if (document.getElementById('remember').checked) {
+                localStorage.setItem('smart_parking_current_user', JSON.stringify(currentUserObj));
+            }
+
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('dashboardView').classList.remove('hidden');
+
+            applyRoleBasedUI();
+            showToast(`Đăng nhập thành công! Xin chào ${currentUserObj.full_name || currentUsername}`, "success");
+            syncFromBackend();
+            lucide.createIcons();
+        }
+
+        // ================= PHÂN QUYỀN GIAO DIỆN (ADMIN VS USER) =================
+        function applyRoleBasedUI() {
+            const adminNavTabs = document.getElementById('adminNavTabs');
+            const customerNavTabs = document.getElementById('customerNavTabs');
+            const roleBadge = document.getElementById('userRoleBadge');
+            const headerTitle = document.getElementById('welcomeHeaderTitle');
+            const statDailyTurnsCard = document.getElementById('statDailyTurnsCard');
+            const btnAdminRefresh = document.getElementById('btnAdminRefresh');
+            const rightSidePanel = document.getElementById('rightSidePanel');
+            const adminDateFilterWrapper = document.getElementById('adminDateFilterWrapper');
+
+            roleBadge.classList.remove('hidden');
+
+            if (currentUserRole === 'admin') {
+                roleBadge.textContent = "Quyền: Quản Trị Viên (Admin)";
+                roleBadge.className = "text-xs bg-rose-500/20 border border-rose-500/30 text-rose-400 px-3 py-1 rounded-full font-semibold";
+                headerTitle.textContent = "Bảng Quản Trị Hệ Thống Bãi Đỗ Xe (Admin Master)";
+                if (adminNavTabs) adminNavTabs.classList.remove('hidden');
+                if (customerNavTabs) customerNavTabs.classList.add('hidden');
+                if (statDailyTurnsCard) statDailyTurnsCard.classList.remove('hidden');
+                if (btnAdminRefresh) btnAdminRefresh.classList.remove('hidden');
+                if (rightSidePanel) rightSidePanel.classList.remove('hidden');
+                if (adminDateFilterWrapper) adminDateFilterWrapper.classList.remove('hidden');
+                switchAdminTab('dashboard');
+            } else {
+                const nameDisplay = currentUserObj ? (currentUserObj.full_name || currentUsername) : currentUsername;
+                roleBadge.textContent = `Khách Hàng: ${nameDisplay}`;
+                roleBadge.className = "text-xs bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 px-3 py-1 rounded-full font-semibold";
+                headerTitle.textContent = `Cổng Khách Hàng - Smart Parking (${nameDisplay})`;
+                if (adminNavTabs) adminNavTabs.classList.add('hidden');
+                if (customerNavTabs) customerNavTabs.classList.remove('hidden');
+                if (statDailyTurnsCard) statDailyTurnsCard.classList.add('hidden');
+                if (btnAdminRefresh) btnAdminRefresh.classList.add('hidden');
+                if (rightSidePanel) rightSidePanel.classList.add('hidden');
+                if (adminDateFilterWrapper) adminDateFilterWrapper.classList.add('hidden');
+                switchCustomerTab('home');
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('smart_parking_current_user');
+            logs = [];
+            currentUserObj = null;
+            currentUsername = '';
+            currentUserRole = 'user';
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+            document.getElementById('userRoleBadge').classList.add('hidden');
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            showToast("Đã đăng xuất an toàn!", "success");
+            lucide.createIcons();
+        }
+
+        // ================= CÁC TAB DÀNH CHO ADMIN =================
+        function switchAdminTab(tabName) {
+            currentAdminTab = tabName;
+            document.querySelectorAll('.admin-tab').forEach(btn => {
+                btn.className = "admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition";
+            });
+            const activeBtn = document.getElementById('admin_tab_' + tabName);
+            if (activeBtn) {
+                activeBtn.className = "admin-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center space-x-1.5 transition";
+            }
+
+            const statsContainer = document.getElementById('statsContainer');
+            const parkingGridViewSection = document.getElementById('parkingGridViewSection');
+            const adminDynamicView = document.getElementById('adminDynamicView');
+            const logsTableSection = document.getElementById('logsTableSection');
+
+            statsContainer.classList.add('hidden');
+            parkingGridViewSection.classList.add('hidden');
+            adminDynamicView.classList.add('hidden');
+            logsTableSection.classList.add('hidden');
+
+            adminDynamicView.innerHTML = '';
+
+            switch (tabName) {
+                case 'dashboard':
+                    statsContainer.classList.remove('hidden');
+                    parkingGridViewSection.classList.remove('hidden');
+                    logsTableSection.classList.remove('hidden');
+                    renderSlots();
+                    renderLogs();
+                    break;
+                case 'users':
+                    adminDynamicView.classList.remove('hidden');
+                    renderAdminUserManagement(adminDynamicView);
+                    break;
+                case 'vehicles':
+                    adminDynamicView.classList.remove('hidden');
+                    renderAdminVehicleManagement(adminDynamicView);
+                    break;
+                case 'slots':
+                    adminDynamicView.classList.remove('hidden');
+                    renderAdminSlotManagement(adminDynamicView);
+                    break;
+                case 'revenue':
+                    adminDynamicView.classList.remove('hidden');
+                    renderAdminRevenueView(adminDynamicView);
+                    break;
+                case 'logs':
+                    logsTableSection.classList.remove('hidden');
+                    renderLogs();
+                    break;
+            }
+            lucide.createIcons();
+        }
+
+        function renderAdminUserManagement(container) {
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-white text-lg flex items-center space-x-2">
+                            <i data-lucide="users" class="w-5 h-5 text-rose-400"></i>
+                            <span>Quản Lý Danh Sách Khách Hàng</span>
+                        </h3>
+                        <span class="text-xs text-slate-400">Tổng: <strong>${registeredUsers.length}</strong> tài khoản</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-xs font-semibold text-slate-400 border-b border-slate-800 uppercase tracking-wider">
+                                    <th class="pb-3 px-2">Tên Đăng Nhập</th>
+                                    <th class="pb-3 px-2">Họ Tên</th>
+                                    <th class="pb-3 px-2">Quyền Hạn</th>
+                                    <th class="pb-3 px-2">Biển Số Xe</th>
+                                    <th class="pb-3 px-2">Mã Thẻ RFID</th>
+                                    <th class="pb-3 px-2">Số Dư Ví</th>
+                                    <th class="pb-3 px-2">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs text-slate-300 divide-y divide-slate-800/60">
+                                ${registeredUsers.map((u, i) => `
+                                    <tr class="hover:bg-slate-800/20 transition">
+                                        <td class="py-3 px-2 font-bold text-white">${u.username}</td>
+                                        <td class="py-3 px-2 text-slate-300">${u.full_name || u.username}</td>
+                                        <td class="py-3 px-2">${u.role === 'admin' ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">Admin</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30">Khách hàng</span>'}</td>
+                                        <td class="py-3 px-2 font-mono font-semibold text-white">${u.license_plate || 'Chưa gán'}</td>
+                                        <td class="py-3 px-2 font-mono font-semibold">${u.card_uid ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${u.card_uid}</span>` : `<span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Chờ cấp thẻ</span>`}</td>
+                                        <td class="py-3 px-2 font-semibold text-emerald-400">${(u.balance || 0).toLocaleString('vi-VN')} VNĐ</td>
+                                        <td class="py-3 px-2 flex flex-wrap gap-1.5">
+                                            <button onclick="openCardEnrollModal('${u.username}')" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border border-cyan-500/30 text-[11px] font-semibold">${u.card_uid ? 'Đổi / Gỡ Thẻ' : 'Quẹt Gán Thẻ'}</button>
+                                            <button onclick="adminTopUpUser('${u.username}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 text-[11px]">Nạp Tiền</button>
+                                            ${u.role !== 'admin' ? `<button onclick="adminDeleteUser('${u.username}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-[11px]">Xóa</button>` : ''}
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        let topupModalBaseBalance = 0;
+
+        function adminTopUpUser(username) {
+            if (currentUserRole !== 'admin') {
+                showToast("Chỉ Admin mới có quyền nạp tiền vào ví!", "error");
+                return;
+            }
+            const user = registeredUsers.find(u => u.username === username);
+            if (!user) return;
+
+            topupModalUsername = username;
+            topupModalBaseBalance = user.balance || 0;
+
+            document.getElementById('topupModalFullName').textContent = user.full_name || user.username;
+            document.getElementById('topupModalUserMeta').textContent = `@${user.username} • ${user.license_plate || 'Chưa có biển số'}`;
+            document.getElementById('topupModalCurrentBalance').textContent = `${topupModalBaseBalance.toLocaleString('vi-VN')} VNĐ`;
+            document.getElementById('adminTopupAmountInput').value = 50000;
+            updateTopupPreview();
+
+            document.getElementById('adminTopupModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAdminTopupModal() {
+            topupModalUsername = null;
+            document.getElementById('adminTopupModal').classList.add('hidden');
+        }
+
+        function selectTopupPreset(amount) {
+            const input = document.getElementById('adminTopupAmountInput');
+            if (input) {
+                input.value = amount;
+                updateTopupPreview();
+            }
+        }
+
+        function updateTopupPreview() {
+            const input = document.getElementById('adminTopupAmountInput');
+            const afterEl = document.getElementById('topupModalAfterBalance');
+            if (!input || !afterEl) return;
+            const amount = parseInt(input.value) || 0;
+            const after = topupModalBaseBalance + Math.max(0, amount);
+            afterEl.textContent = `${after.toLocaleString('vi-VN')} VNĐ`;
+        }
+
+        async function confirmAdminTopup() {
+            if (!topupModalUsername || currentUserRole !== 'admin') return;
+            const amount = parseInt(document.getElementById('adminTopupAmountInput').value);
+            if (isNaN(amount) || amount <= 0) {
+                showToast("Số tiền nạp phải lớn hơn 0 VNĐ!", "error");
+                return;
+            }
+
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/users/topup`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: topupModalUsername,
+                        amount: amount,
+                        adminUsername: currentUsername
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.message || "Không thể nạp tiền vào ví!", "error");
+                    return;
+                }
+
+                showToast(data.message || `Đã nạp ${amount.toLocaleString('vi-VN')} VNĐ thành công!`, "success");
+                playAudioBeep(2, 140);
+                closeAdminTopupModal();
+                await syncFromBackend();
+                renderAdminUserManagement(document.getElementById('adminDynamicView'));
+            } catch (e) {
+                showToast("Lỗi kết nối Backend khi nạp tiền!", "error");
+            }
+        }
+
+        async function adminDeleteUser(username) {
+            if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản "${username}"?`)) return;
+            try {
+                await fetch(`${CONFIG.API_URL}/users/${username}`, { method: 'DELETE' });
+            } catch (e) { }
+
+            registeredUsers = registeredUsers.filter(u => u.username !== username);
+            rebuildVehiclesFromUsers();
+            saveSystemData();
+            showToast(`Đã xóa tài khoản "${username}"!`, "success");
+            renderAdminUserManagement(document.getElementById('adminDynamicView'));
+        }
+
+        // ================= QUẸT & GÁN THẺ RFID TRỰC TIẾP (CÁCH 2) =================
+        async function openCardEnrollModal(username) {
+            enrollModalUsername = username;
+            const user = registeredUsers.find(u => u.username === username);
+            if (!user) return;
+
+            document.getElementById('enrollModalOwner').textContent = user.full_name || user.username;
+            document.getElementById('enrollModalUsername').textContent = '@' + user.username;
+            document.getElementById('enrollModalPlate').textContent = user.license_plate || 'Chưa có biển số';
+
+            const curUidEl = document.getElementById('enrollModalCurrentUid');
+            if (user.card_uid) {
+                curUidEl.textContent = 'Thẻ hiện tại: ' + user.card_uid;
+                curUidEl.className = 'text-[11px] text-emerald-400 font-mono font-bold';
+            } else {
+                curUidEl.textContent = 'Chưa cấp thẻ vật lý';
+                curUidEl.className = 'text-[11px] text-amber-400 font-mono';
+            }
+
+            document.getElementById('enrollManualUidInput').value = '';
+            document.getElementById('enrollResultBanner').classList.add('hidden');
+            document.getElementById('enrollUnassignWrapper').classList.toggle('hidden', !user.card_uid);
+            resetEnrollWaitUI();
+
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/cards`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && Array.isArray(data.data)) backendCards = data.data;
+                }
+            } catch (e) { }
+
+            renderEnrollKnownCards();
+            document.getElementById('cardEnrollModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function resetEnrollWaitUI() {
+            if (enrollWaitingTimer) {
+                clearInterval(enrollWaitingTimer);
+                enrollWaitingTimer = null;
+            }
+            const btnStart = document.getElementById('btnStartHwEnroll');
+            const btnCancel = document.getElementById('btnCancelHwEnroll');
+            const countdownEl = document.getElementById('enrollWaitCountdown');
+            const statusBox = document.getElementById('enrollWaitStatusBox');
+
+            if (btnStart) {
+                btnStart.disabled = false;
+                btnStart.classList.remove('opacity-60', 'animate-pulse');
+                btnStart.innerHTML = `<i data-lucide="radio" class="w-4 h-4"></i><span>Bật Chờ Quẹt Thẻ (60s)</span>`;
+            }
+            if (btnCancel) btnCancel.classList.add('hidden');
+            if (countdownEl) countdownEl.classList.add('hidden');
+            if (statusBox) {
+                statusBox.innerHTML = 'Bấm nút bên dưới rồi đưa 1 trong 4 chiếc thẻ từ của bạn chạm vào đầu đọc RFID (Cổng Vào hoặc Cổng Ra). Hệ thống sẽ chỉ lấy mã UID để gán thẻ mà <strong class="text-white">không mở barrier</strong>.';
+            }
+            lucide.createIcons();
+        }
+
+        async function startHardwareCardEnroll() {
+            if (!enrollModalUsername) return;
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/cards/enroll/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: enrollModalUsername })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.message || 'Không bật được chế độ quẹt thẻ!', 'error');
+                    return;
+                }
+
+                document.getElementById('enrollResultBanner').classList.add('hidden');
+                const btnStart = document.getElementById('btnStartHwEnroll');
+                const btnCancel = document.getElementById('btnCancelHwEnroll');
+                const countdownEl = document.getElementById('enrollWaitCountdown');
+                const statusBox = document.getElementById('enrollWaitStatusBox');
+
+                btnStart.disabled = true;
+                btnStart.classList.add('opacity-70', 'animate-pulse');
+                btnStart.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Đang chờ quẹt thẻ trên ESP32...</span>`;
+                btnCancel.classList.remove('hidden');
+
+                enrollSecondsLeft = data.timeout_sec || 60;
+                countdownEl.textContent = enrollSecondsLeft + 's';
+                countdownEl.classList.remove('hidden');
+                statusBox.innerHTML = `<span class="text-cyan-300 font-semibold">📡 Sẵn sàng nhận thẻ!</span> Hãy đưa chiếc thẻ từ vật lý bạn muốn cấp lại gần đầu đọc RFID trên mô hình ESP32 ngay bây giờ...`;
+
+                if (enrollWaitingTimer) clearInterval(enrollWaitingTimer);
+                enrollWaitingTimer = setInterval(() => {
+                    enrollSecondsLeft--;
+                    if (enrollSecondsLeft <= 0) {
+                        cancelHardwareCardEnroll();
+                    } else {
+                        countdownEl.textContent = enrollSecondsLeft + 's';
+                    }
+                }, 1000);
+                lucide.createIcons();
+            } catch (e) {
+                showToast('Không kết nối được Backend để bật chế độ quẹt thẻ!', 'error');
+            }
+        }
+
+        async function cancelHardwareCardEnroll() {
+            resetEnrollWaitUI();
+            try {
+                await fetch(`${CONFIG.API_URL}/cards/enroll/cancel`, { method: 'POST' });
+            } catch (e) { }
+        }
+
+        function closeCardEnrollModal() {
+            cancelHardwareCardEnroll();
+            enrollModalUsername = null;
+            document.getElementById('cardEnrollModal').classList.add('hidden');
+        }
+
+        function renderEnrollKnownCards() {
+            const container = document.getElementById('enrollKnownCardsList');
+            if (!container) return;
+            const list = Array.isArray(backendCards) ? backendCards : [];
+            if (list.length === 0) {
+                container.innerHTML = '<div class="col-span-2 text-[11px] text-slate-500 italic py-2">Chưa có thẻ nào trong kho. Hãy bật chờ quẹt thẻ ở trên để thêm tự động!</div>';
+                return;
+            }
+
+            container.innerHTML = list.map(c => {
+                const ownerUser = registeredUsers.find(u => u.card_uid && u.card_uid.toUpperCase() === (c.uid || '').toUpperCase());
+                const isThisUser = ownerUser && ownerUser.username === enrollModalUsername;
+                const statusBadge = isThisUser
+                    ? '<span class="text-[10px] text-emerald-400 font-bold">Đang gắn cho khách này</span>'
+                    : (ownerUser
+                        ? `<span class="text-[10px] text-rose-300">Đang gắn: ${ownerUser.username}</span>`
+                        : '<span class="text-[10px] text-cyan-300">Thẻ trống • Sẵn sàng</span>');
+
+                return `
+                    <button type="button" onclick="assignCardUid('${c.uid}', ${!!ownerUser && !isThisUser})"
+                        class="text-left p-2.5 rounded-xl border transition ${isThisUser ? 'bg-emerald-500/15 border-emerald-500/40' : (ownerUser ? 'bg-slate-900/60 border-slate-800 hover:border-amber-500/40' : 'bg-slate-900/90 border-cyan-500/30 hover:border-cyan-400')}">
+                        <div class="font-mono font-bold text-xs text-white">${c.uid}</div>
+                        <div class="truncate mt-0.5">${statusBadge}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        async function assignCardManual() {
+            const uid = document.getElementById('enrollManualUidInput').value.trim().toUpperCase();
+            if (!uid) {
+                showToast('Vui lòng nhập mã UID thẻ từ!', 'error');
+                return;
+            }
+            await assignCardUid(uid, false);
+        }
+
+        async function unassignUserCard() {
+            if (!enrollModalUsername) return;
+            await assignCardUid('', false);
+        }
+
+        async function assignCardUid(uid, askConfirmIfUsed) {
+            if (!enrollModalUsername) return;
+            let force = false;
+            if (uid && askConfirmIfUsed) {
+                if (!confirm(`Thẻ ${uid} đang gắn cho người khác. Bạn có muốn thu hồi từ người đó và chuyển sang tài khoản '${enrollModalUsername}' không?`)) {
+                    return;
+                }
+                force = true;
+            }
+
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/users/assign-card`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: enrollModalUsername, cardUid: uid, force: force })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    if (uid && !force && data.message && data.message.includes('đang được gắn')) {
+                        if (confirm(data.message + '\n\nBạn có muốn chuyển thẻ này sang tài khoản hiện tại không?')) {
+                            await assignCardUid(uid, true);
+                        }
+                        return;
+                    }
+                    showToast(data.message || 'Lỗi gán thẻ!', 'error');
+                    return;
+                }
+
+                showToast(data.message || 'Cập nhật thẻ thành công!', 'success');
+                playAudioBeep(2, 120);
+                await syncFromBackend();
+                openCardEnrollModal(enrollModalUsername);
+            } catch (e) {
+                showToast('Không thể kết nối Backend để gán thẻ!', 'error');
+            }
+        }
+
+        function handleCardEnrollRealtime(data) {
+            if (!enrollModalUsername || (data.username && data.username !== enrollModalUsername)) return;
+            resetEnrollWaitUI();
+
+            const banner = document.getElementById('enrollResultBanner');
+            if (!banner) return;
+            banner.classList.remove('hidden');
+
+            if (data.status === 'success') {
+                playAudioBeep(2, 160);
+                banner.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300';
+                banner.innerHTML = `✅ Đã bắt được thẻ <span class="font-mono text-white font-bold">${data.uid}</span> và tích hợp với xe <span class="font-mono text-white">${data.license_plate}</span> (${data.full_name})!`;
+
+                const curUidEl = document.getElementById('enrollModalCurrentUid');
+                if (curUidEl) {
+                    curUidEl.textContent = 'Thẻ hiện tại: ' + data.uid;
+                    curUidEl.className = 'text-[11px] text-emerald-400 font-mono font-bold';
+                }
+                document.getElementById('enrollUnassignWrapper')?.classList.remove('hidden');
+                showToast(data.message || `Đã gán thẻ ${data.uid} thành công!`, 'success');
+                syncFromBackend();
+            } else {
+                playAudioBeep(3, 80);
+                banner.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-500/20 border border-rose-500/40 text-rose-300 space-y-2';
+                banner.innerHTML = `
+                    <div>⚠️ ${data.message || 'Thẻ đã có chủ!'}</div>
+                    <button type="button" onclick="assignCardUid('${data.uid}', true)" class="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] hover:bg-amber-400 transition">
+                        Chuyển thẻ ${data.uid} sang tài khoản này
+                    </button>
+                `;
+                showToast(data.message || 'Thẻ đang thuộc về tài khoản khác!', 'error');
+            }
+        }
+
+        function renderAdminVehicleManagement(container) {
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <h3 class="font-bold text-white text-lg flex items-center space-x-2">
+                        <i data-lucide="car" class="w-5 h-5 text-rose-400"></i>
+                        <span>Quản Lý Toàn Bộ Phương Tiện & Thẻ Từ RFID</span>
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 pt-2">
+                        ${userVehicles.map((v, i) => `
+                            <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex justify-between items-center hover:border-cyan-500/40 transition">
+                                <div class="space-y-1">
+                                    <div class="text-xs font-bold text-white flex items-center space-x-2">
+                                        <i data-lucide="car" class="w-4 h-4 text-cyan-400"></i>
+                                        <span class="font-mono text-sm">${v.plate}</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-400">Chủ xe: <span class="text-cyan-300 font-semibold">${v.owner}</span></div>
+                                    <div class="text-[10px] text-slate-500">Mã Thẻ: <span class="${v.card_uid ? 'text-emerald-400' : 'text-amber-400'} font-mono font-bold">${v.card_uid || 'Chờ cấp thẻ'}</span></div>
+                                </div>
+                                <button onclick="adminRemoveVehicle(${i})" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 bg-rose-500/10 rounded-lg">Xóa</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function adminRemoveVehicle(index) {
+            userVehicles.splice(index, 1);
+            saveSystemData();
+            showToast("Đã xóa xe khỏi danh sách!", "success");
+            renderAdminVehicleManagement(document.getElementById('adminDynamicView'));
+        }
+
+        function renderAdminSlotManagement(container) {
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-white text-lg">Quản Lý Chi Tiết Chỗ Đỗ Xe</h3>
+                            <p class="text-xs text-slate-400">Khoảng cách từ Cảm biến Siêu Âm HC-SR04 kết nối ESP32</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+                        ${slots.map((s, idx) => {
+                            const isObs = (s.status === 'obstacle' || s.isObstacle);
+                            const isAss = (s.status === 'assigned' || s.isAssigned);
+                            const isOcc = s.occupied && !isObs;
+                            const bColor = isObs ? 'border-amber-500/40' : (isOcc ? 'border-rose-500/40' : (isAss ? 'border-sky-500/40' : 'border-emerald-500/30'));
+                            const badgeCls = isObs ? 'bg-amber-500/20 text-amber-400' : (isOcc ? 'bg-rose-500/20 text-rose-400' : (isAss ? 'bg-sky-500/20 text-sky-400' : 'bg-emerald-500/20 text-emerald-400'));
+                            const badgeTxt = isObs ? 'Vật Cản Lạ' : (isOcc ? 'Có Xe' : (isAss ? 'Đã Cấp Chỗ' : 'Trống'));
+                            const canRelease = (isOcc || isAss || isObs);
+                            return `
+                            <div class="bg-slate-900/80 border ${bColor} p-4 rounded-2xl space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-white text-sm">${s.name || ('Ô số ' + (idx + 1))} (${s.slot_code || ('S' + (idx + 1))})</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded font-semibold ${badgeCls}">${badgeTxt}</span>
+                                </div>
+                                <div class="text-xs text-slate-300">Khoảng cách đo: <strong class="text-cyan-400">${s.dist} cm</strong></div>
+                                <div class="text-[11px] text-slate-400">LED Đèn: PIN ${s.ledPin || [17, 18, 39, 40][idx]}${s.plate ? ` • Xe: <strong class="text-white">${s.plate}</strong>` : ''}</div>
+                                ${canRelease ? `<button onclick="adminForceReleaseSlot('${s.slot_code || ('S' + (idx + 1))}', ${idx})" class="w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-semibold rounded-xl transition">Giải Phóng Ô</button>` : ''}
+                            </div>
+                        `}).join('')}
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        async function adminForceReleaseSlot(slotCode, index) {
+            try {
+                await fetch(`${CONFIG.API_URL}/slots/release/${slotCode}`, { method: 'POST' });
+            } catch (e) { }
+
+            slots[index].status = 'free';
+            slots[index].occupied = false;
+            slots[index].isObstacle = false;
+            slots[index].isAssigned = false;
+            slots[index].warning = null;
+            slots[index].plate = '';
+            slots[index].owner = null;
+            saveSystemData();
+            showToast(`Đã giải phóng ô ${slotCode}!`, "success");
+            renderAdminSlotManagement(document.getElementById('adminDynamicView'));
+        }
+
+        async function renderAdminRevenueView(container) {
+            let totalRevenue = 0;
+            let totalRecords = logs.length;
+            let avgDuration = 0;
+
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/reports/revenue`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.summary) {
+                        totalRevenue = data.summary.total_revenue || 0;
+                        totalRecords = data.summary.total_records || logs.length;
+                        avgDuration = data.summary.avg_duration || 0;
+                    }
+                }
+            } catch (e) {
+                totalRevenue = logs.reduce((acc, l) => acc + (l.numericFee || 0), 0);
+            }
+
+            container.innerHTML = `
+                <div class="space-y-6">
+                    <h3 class="font-bold text-white text-lg">Báo Cáo Thống Kê Doanh Thu & Lượt Gửi Xe</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-slate-900 border border-emerald-500/30 p-5 rounded-2xl">
+                            <div class="text-xs text-slate-400">Tổng Doanh Thu Đã Thu</div>
+                            <div class="text-2xl font-bold text-emerald-400 mt-1">${totalRevenue.toLocaleString('vi-VN')} VNĐ</div>
+                            <span class="text-[11px] text-slate-500 mt-1 block">Từ các lượt gửi xe đã hoàn thành</span>
+                        </div>
+                        <div class="bg-slate-900 border border-blue-500/30 p-5 rounded-2xl">
+                            <div class="text-xs text-slate-400">Tổng Lượt Xe Đã Xử Lý</div>
+                            <div class="text-2xl font-bold text-white mt-1">${totalRecords} Lượt</div>
+                            <span class="text-[11px] text-slate-500 mt-1 block">Bao gồm lượt vào và ra</span>
+                        </div>
+                        <div class="bg-slate-900 border border-cyan-500/30 p-5 rounded-2xl">
+                            <div class="text-xs text-slate-400">Đơn Giá Tiêu Chuẩn</div>
+                            <div class="text-2xl font-bold text-cyan-400 mt-1">5.000 VNĐ / block 60s</div>
+                            <span class="text-[11px] text-slate-500 mt-1 block">Làm tròn lên theo từng block 60 giây</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // ================= CÁC TAB DÀNH CHO CUSTOMER =================
+        function switchCustomerTab(tabName) {
+            currentCustomerTab = tabName;
+            document.querySelectorAll('.cust-tab').forEach(btn => {
+                btn.className = "cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 flex items-center space-x-1.5 transition";
+            });
+            const activeBtn = document.getElementById('tab_' + tabName);
+            if (activeBtn) {
+                activeBtn.className = "cust-tab px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 flex items-center space-x-1.5 transition";
+            }
+
+            const statsContainer = document.getElementById('statsContainer');
+            const parkingGridViewSection = document.getElementById('parkingGridViewSection');
+            const customerDynamicView = document.getElementById('customerDynamicView');
+            const logsTableSection = document.getElementById('logsTableSection');
+
+            statsContainer.classList.add('hidden');
+            parkingGridViewSection.classList.add('hidden');
+            customerDynamicView.classList.add('hidden');
+            logsTableSection.classList.add('hidden');
+
+            customerDynamicView.innerHTML = '';
+
+            switch (tabName) {
+                case 'home':
+                    statsContainer.classList.remove('hidden');
+                    parkingGridViewSection.classList.remove('hidden');
+                    logsTableSection.classList.remove('hidden');
+                    renderSlots();
+                    renderLogs();
+                    break;
+                case 'find':
+                    customerDynamicView.classList.remove('hidden');
+                    renderFindSlotView(customerDynamicView);
+                    break;
+                case 'booking':
+                    parkingGridViewSection.classList.remove('hidden');
+                    renderSlotsForBooking();
+                    break;
+                case 'vehicle':
+                    customerDynamicView.classList.remove('hidden');
+                    renderVehicleInfoView(customerDynamicView);
+                    break;
+                case 'history':
+                    logsTableSection.classList.remove('hidden');
+                    renderLogs();
+                    break;
+                case 'payment':
+                    customerDynamicView.classList.remove('hidden');
+                    renderPaymentView(customerDynamicView);
+                    break;
+                case 'account':
+                    customerDynamicView.classList.remove('hidden');
+                    renderAccountView(customerDynamicView);
+                    break;
+            }
+            lucide.createIcons();
+        }
+
+        function renderSlotsForBooking() {
+            const grid = document.getElementById('slotsGrid');
+            const gridTitle = document.getElementById('gridSectionTitle');
+            const gridDesc = document.getElementById('gridSectionDesc');
+            if (!grid) return;
+
+            if (gridTitle) gridTitle.textContent = "Chọn Vị Trí Trống Để Đặt Chỗ";
+            if (gridDesc) gridDesc.textContent = "Nhấp vào ô trống bên dưới để đặt chỗ trước. Khi đến bãi, quẹt thẻ tại Cổng Vào để mở barrier.";
+            grid.innerHTML = '';
+
+            const myPlates = new Set(
+                [currentUserObj?.license_plate, ...userVehicles.filter(v => v.owner === currentUsername).map(v => v.plate)]
+                    .filter(Boolean)
+                    .map(p => p.trim().toUpperCase())
+            );
+
+            slots.forEach((slot, index) => {
+                const isObstacle = (slot.status === 'obstacle' || slot.isObstacle);
+                const isAssigned = (slot.status === 'assigned' || slot.isAssigned);
+                const isOccupied = slot.occupied && !isObstacle;
+                const slotPlate = (slot.plate || '').trim().toUpperCase();
+                const isMyAssigned = isAssigned && slotPlate && myPlates.has(slotPlate);
+                const isFree = !isOccupied && !isObstacle && !isAssigned;
+
+                const card = document.createElement('div');
+                let cardCls = 'bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400 cursor-pointer shadow-lg shadow-emerald-500/10';
+                let titleCls = 'text-emerald-400';
+                let badgeCls = 'bg-emerald-500/20 text-emerald-300';
+                let badgeTxt = 'Trống - Bấm để đặt';
+                let icon = 'parking-square';
+                let mainTxt = 'Sẵn sàng';
+                let subTxt = 'Nhấp để đặt chỗ ngay';
+
+                if (isMyAssigned) {
+                    cardCls = 'bg-sky-500/15 border-sky-400/60 shadow-lg shadow-sky-500/10 cursor-pointer';
+                    titleCls = 'text-sky-300';
+                    badgeCls = 'bg-sky-500/25 text-sky-200';
+                    badgeTxt = 'Bạn đã đặt chỗ';
+                    icon = 'bookmark-check';
+                    mainTxt = `Xe ${slot.plate}`;
+                    subTxt = 'Quẹt thẻ ở Cổng Vào (Hoặc bấm để hủy)';
+                    card.setAttribute('onclick', `cancelBookSlotModal(${index})`);
+                } else if (isAssigned) {
+                    cardCls = 'bg-sky-500/10 border-sky-500/30 cursor-not-allowed opacity-75';
+                    titleCls = 'text-sky-400';
+                    badgeCls = 'bg-sky-500/20 text-sky-300';
+                    badgeTxt = 'Đã có xe đặt / chờ vào';
+                    icon = 'clock';
+                    mainTxt = slot.plate || 'Đã đặt trước';
+                    subTxt = 'Vị trí đang được giữ';
+                } else if (isObstacle) {
+                    cardCls = 'bg-amber-500/10 border-amber-500/40 cursor-not-allowed opacity-75';
+                    titleCls = 'text-amber-400';
+                    badgeCls = 'bg-amber-500/20 text-amber-300';
+                    badgeTxt = 'Có vật cản';
+                    icon = 'alert-triangle';
+                    mainTxt = 'Tạm không khả dụng';
+                    subTxt = `Phát hiện vật cản (${slot.dist} cm)`;
+                } else if (isOccupied) {
+                    cardCls = 'bg-rose-500/10 border-rose-500/30 cursor-not-allowed opacity-75';
+                    titleCls = 'text-rose-400';
+                    badgeCls = 'bg-rose-500/20 text-rose-300';
+                    badgeTxt = 'Đã có xe đỗ';
+                    icon = 'car';
+                    mainTxt = slot.plate || 'Đã có xe';
+                    subTxt = 'Đang chiếm vị trí';
+                } else {
+                    card.setAttribute('onclick', `bookSlotModal(${index})`);
+                }
+
+                card.className = `slot-card rounded-2xl p-4 border flex flex-col justify-between ${cardCls}`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="font-bold text-sm ${titleCls}">${slot.name || ('Ô số ' + (index + 1))} (${slot.slot_code || ('S' + (index + 1))})</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeCls}">${badgeTxt}</span>
+                    </div>
+                    <div class="text-center my-2">
+                        <i data-lucide="${icon}" class="w-8 h-8 mx-auto mb-1 ${titleCls}"></i>
+                        <div class="font-bold text-xs text-white font-mono">${mainTxt}</div>
+                        <div class="text-[10px] ${isFree ? 'text-cyan-400' : 'text-slate-400'} mt-0.5">${subTxt}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        async function bookSlotModal(index) {
+            const slot = slots[index];
+            if (slot.occupied || slot.status !== 'free') return;
+
+            const myVehicles = userVehicles.filter(v => v.owner === currentUsername);
+            const userPlate = currentUserObj?.license_plate || (myVehicles.length > 0 ? myVehicles[0].plate : '51F-123.45');
+
+            if (confirm(`Xác nhận đặt trước vị trí ${slot.name} (${slot.slot_code}) cho xe ${userPlate}?`)) {
+                try {
+                    const res = await fetch(`${CONFIG.API_URL}/slots/book`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            slotCode: slot.slot_code,
+                            licensePlate: userPlate,
+                            username: currentUsername
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || data.status === 'error') {
+                        showToast(data.message || "Không thể đặt chỗ này!", "error");
+                        await syncFromBackend();
+                        renderSlotsForBooking();
+                        return;
+                    }
+
+                    showToast(data.message || `Đặt chỗ thành công ${slot.name}!`, "success");
+                    await syncFromBackend();
+                    renderSlotsForBooking();
+                } catch (e) {
+                    showToast("Lỗi kết nối Backend khi đặt chỗ!", "error");
+                }
+            }
+        }
+
+        async function cancelBookSlotModal(index) {
+            const slot = slots[index];
+            if (!confirm(`Bạn muốn hủy đặt trước vị trí ${slot.name} (${slot.slot_code})?`)) return;
+            try {
+                const res = await fetch(`${CONFIG.API_URL}/slots/cancel-book`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slotCode: slot.slot_code,
+                        username: currentUsername
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || data.status === 'error') {
+                    showToast(data.message || "Không thể hủy đặt chỗ!", "error");
+                    return;
+                }
+                showToast(data.message || `Đã hủy đặt chỗ ${slot.name}!`, "success");
+                await syncFromBackend();
+                renderSlotsForBooking();
+            } catch (e) {
+                showToast("Lỗi kết nối Backend khi hủy đặt chỗ!", "error");
+            }
+        }
+
+        function renderFindSlotView(container) {
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <h3 class="font-bold text-white text-lg">Tra Cứu Vị Trí Đỗ Xe Của Bạn</h3>
+                    <div class="flex gap-2 max-w-lg">
+                        <input type="text" id="searchInputQuery" placeholder="Nhập mã ô (S1..S4) hoặc Biển số xe..." class="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500">
+                        <button onclick="executeSearchSlot()" class="px-5 py-3 bg-cyan-500 text-slate-950 font-bold rounded-xl text-xs shrink-0 hover:bg-cyan-400 transition">Tìm Kiếm</button>
+                    </div>
+                    <div id="searchResultArea" class="pt-2"><div class="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 text-center text-xs text-slate-400 italic">Nhập biển số hoặc mã ô để tra cứu vị trí.</div></div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function executeSearchSlot() {
+            const query = document.getElementById('searchInputQuery').value.trim().toUpperCase();
+            const resultArea = document.getElementById('searchResultArea');
+            if (!query) return;
+
+            const matched = slots.find(s => s.slot_code.toUpperCase() === query || s.name.toUpperCase().includes(query) || (s.plate && s.plate.toUpperCase().includes(query)));
+            if (!matched) {
+                resultArea.innerHTML = `<div class="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center text-xs text-rose-400">Không tìm thấy kết quả phù hợp với "${query}".</div>`;
+                return;
+            }
+
+            const isMyCar = matched.owner === currentUsername || currentUserRole === 'admin';
+            resultArea.innerHTML = `
+                <div class="p-5 rounded-2xl bg-slate-900/90 border border-cyan-500/40 space-y-3 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white text-sm">Vị trí: ${matched.name} (${matched.slot_code})</span>
+                        <span class="px-2 py-0.5 rounded font-semibold ${matched.occupied ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${matched.occupied ? 'Đang có xe đỗ' : 'Trống'}</span>
+                    </div>
+                    <div>Biển số: <strong class="text-white font-mono">${matched.plate || (matched.occupied ? 'Xe khách khác' : 'Chưa có xe')}</strong></div>
+                    <div>Khoảng cách cảm biến: <strong class="text-cyan-400">${matched.dist} cm</strong></div>
+                </div>
+            `;
+        }
+
+        // ================= VIEW THÔNG TIN XE & THẺ TỪ CỦA TÔI =================
+        function renderVehicleInfoView(container) {
+            const myVehicles = userVehicles.filter(v => v.owner === currentUsername);
+            const userCardUid = currentUserObj?.card_uid || '';
+            const userPlate = currentUserObj?.license_plate || (myVehicles[0]?.plate || 'Chưa đăng ký');
+            const ownerName = currentUserObj?.full_name || currentUsername;
+
+            container.innerHTML = `
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="font-bold text-white text-lg flex items-center space-x-2">
+                            <i data-lucide="credit-card" class="w-5 h-5 text-cyan-400"></i>
+                            <span>Thẻ Từ RFID & Phương Tiện Cá Nhân</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-1">Chiếc thẻ từ thông minh 13.56MHz được hệ thống cấp phát riêng cho bạn</p>
+                    </div>
+
+                    <!-- THẺ TỪ RFID CÁ NHÂN HIỂN THỊ ĐẲNG CẤP -->
+                    <div class="max-w-md mx-auto">
+                        <div class="rfid-real-card w-full h-48 rounded-3xl bg-gradient-to-tr from-cyan-600 via-sky-600 to-blue-700 p-5 flex flex-col justify-between text-white border border-cyan-300/40 relative overflow-hidden shadow-2xl">
+                            <div class="absolute -right-8 -bottom-8 w-36 h-36 rounded-full bg-white/10 blur-md pointer-events-none"></div>
+                            
+                            <div class="flex justify-between items-start">
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-9 h-7 rounded bg-amber-300 border border-amber-400 flex items-center justify-center shadow-inner">
+                                        <div class="w-6 h-5 border border-amber-600/60 rounded-sm"></div>
+                                    </div>
+                                    <span class="text-xs font-black tracking-widest text-cyan-100">SMART PARKING CARD</span>
+                                </div>
+                                <div class="flex items-center space-x-1.5 text-cyan-100">
+                                    <span class="text-[10px] font-semibold">13.56MHz</span>
+                                    <i data-lucide="wifi" class="w-5 h-5 rotate-90"></i>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] text-cyan-200 uppercase tracking-wider font-semibold">Biển Số Xe Đăng Ký</div>
+                                <div class="text-2xl font-black tracking-wider text-white drop-shadow">${userPlate}</div>
+                            </div>
+
+                            <div class="flex justify-between items-center text-xs text-cyan-100 border-t border-cyan-400/30 pt-2.5">
+                                <div>Mã Thẻ UID: <strong class="text-white font-mono text-sm">${userCardUid || 'Chờ Admin quẹt cấp thẻ'}</strong></div>
+                                <div class="font-bold text-white">${ownerName}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Thêm biển số xe mới -->
+                    <div class="space-y-3 pt-2">
+                        <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Danh Sách Phương Tiện Đã Đăng Ký</h4>
+                        <div class="flex gap-2 max-w-lg">
+                            <input type="text" id="custNewPlate" placeholder="Thêm biển số mới (VD: 43A-555.66)" class="px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white uppercase w-full focus:outline-none focus:border-cyan-500">
+                            <button onclick="custAddVehicle()" class="px-5 py-2.5 bg-cyan-500 text-slate-950 font-bold rounded-xl text-xs shrink-0 hover:bg-cyan-400 transition">Thêm Xe</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                            ${myVehicles.map(v => `
+                                <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="w-9 h-9 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold">🚗</div>
+                                        <div>
+                                            <div class="text-xs font-bold text-white font-mono">${v.plate}</div>
+                                            <div class="text-[10px] text-slate-400">Mã thẻ gán: <span class="text-cyan-300 font-mono">${v.card_uid || userCardUid || 'Chờ cấp thẻ'}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function custAddVehicle() {
+            const plateInput = document.getElementById('custNewPlate');
+            const plateVal = plateInput.value.trim().toUpperCase();
+            if (!plateVal) return;
+            userVehicles.push({ plate: plateVal, owner: currentUsername, card_uid: currentUserObj?.card_uid || 'C3BD3603' });
+            saveSystemData();
+            showToast(`Đã thêm xe ${plateVal} vào tài khoản!`, "success");
+            renderVehicleInfoView(document.getElementById('customerDynamicView'));
+        }
+
+        // ================= VÍ ĐIỆN TỬ & THANH TOÁN (CHỈ ADMIN ĐƯỢC NẠP TIỀN) =================
+        function getCustomerOwnedLogs() {
+            const myPlates = new Set(
+                [currentUserObj?.license_plate, ...userVehicles.filter(v => v.owner === currentUsername).map(v => v.plate)]
+                    .filter(Boolean)
+                    .map(p => p.trim().toUpperCase())
+            );
+            const curUserLower = (currentUsername || '').trim().toLowerCase();
+            const curFullLower = (currentUserObj?.full_name || '').trim().toLowerCase();
+
+            return logs.filter(log => {
+                const logPlate = (log.plate || '').trim().toUpperCase();
+                const logOwner = (log.username || '').trim().toLowerCase();
+                const plateMatched = logPlate && myPlates.has(logPlate);
+                const ownerMatched = logOwner && logOwner !== 'khách vãng lai' &&
+                    ((curUserLower && logOwner === curUserLower) || (curFullLower && logOwner === curFullLower));
+                return plateMatched || ownerMatched;
+            });
+        }
+
+        function renderPaymentView(container) {
+            const bal = currentUserObj ? (currentUserObj.balance || 0) : 0;
+            const myLogs = getCustomerOwnedLogs();
+            const paidLogs = myLogs.filter(l => (l.numericFee || 0) > 0);
+            const totalSpent = paidLogs.reduce((sum, l) => sum + (l.numericFee || 0), 0);
+            const isLowBal = bal < 10000;
+
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-white text-lg">Ví Điện Tử & Thanh Toán Phí Gửi Xe</h3>
+                            <p class="text-xs text-slate-400">Hệ thống tự động trừ tiền từ ví khi bạn quẹt thẻ ra tại Barrier Cổng Ra</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 w-fit">
+                            Biểu phí: 5.000 VNĐ / block 60 giây
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2 bg-slate-900/90 border ${isLowBal ? 'border-amber-500/40' : 'border-emerald-500/30'} p-6 rounded-2xl flex flex-col justify-between gap-4">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <div class="text-xs text-slate-400">Số dư khả dụng trong ví:</div>
+                                    <div class="text-3xl font-black ${isLowBal ? 'text-amber-400' : 'text-emerald-400'} mt-1">${bal.toLocaleString('vi-VN')} VNĐ</div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${isLowBal ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}">
+                                    ${isLowBal ? 'Số dư thấp' : 'Đang hoạt động'}
+                                </span>
+                            </div>
+                            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 flex items-start space-x-2.5">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"></i>
+                                <div>
+                                    <div class="font-semibold text-white">Nạp tiền qua Quản trị viên (Admin)</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">
+                                        Khách hàng không thể tự nạp tiền trực tiếp. Khi cần nạp thêm tiền vào ví, vui lòng thanh toán tại quầy và cung cấp tài khoản
+                                        <strong class="text-cyan-300 font-mono">@${currentUsername}</strong>
+                                        ${currentUserObj?.card_uid ? `(Thẻ <strong class="text-emerald-300 font-mono">${currentUserObj.card_uid}</strong>)` : ''}
+                                        để Admin nạp tiền vào hệ thống.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl flex flex-col justify-between">
+                            <div>
+                                <div class="text-xs text-slate-400">Tổng phí đã thanh toán:</div>
+                                <div class="text-2xl font-bold text-cyan-400 mt-1">${totalSpent.toLocaleString('vi-VN')} VNĐ</div>
+                                <div class="text-[11px] text-slate-500 mt-1">Qua ${paidLogs.length} lượt gửi xe đã hoàn tất</div>
+                            </div>
+                            <div class="pt-4 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+                                <div>Chủ ví: <strong class="text-white">${currentUserObj?.full_name || currentUsername}</strong></div>
+                                <div>Biển số: <strong class="text-white font-mono">${currentUserObj?.license_plate || 'Chưa gán'}</strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h4 class="text-sm font-bold text-white flex items-center space-x-2">
+                                <i data-lucide="receipt" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Lịch Sử Trừ Tiền Thanh Toán Tự Động</span>
+                            </h4>
+                            <span class="text-[11px] text-slate-400">${paidLogs.length} giao dịch</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="text-slate-400 border-b border-slate-800 uppercase text-[10px]">
+                                        <th class="pb-2.5 px-2">Ngày</th>
+                                        <th class="pb-2.5 px-2">Biển Số</th>
+                                        <th class="pb-2.5 px-2">Vị Trí</th>
+                                        <th class="pb-2.5 px-2">Giờ Vào - Ra</th>
+                                        <th class="pb-2.5 px-2 text-right">Số Tiền Trừ Ví</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60">
+                                    ${paidLogs.length === 0 ? `
+                                        <tr><td colspan="5" class="py-5 text-center text-slate-500 italic">Chưa có giao dịch thanh toán nào phát sinh</td></tr>
+                                    ` : paidLogs.map(l => `
+                                        <tr class="hover:bg-slate-800/20">
+                                            <td class="py-2.5 px-2 text-cyan-300">${l.dateDisplay || '--'}</td>
+                                            <td class="py-2.5 px-2 font-mono font-semibold text-white">${l.plate}</td>
+                                            <td class="py-2.5 px-2 text-cyan-400 font-bold">${l.slot}</td>
+                                            <td class="py-2.5 px-2 text-slate-400">${l.timeIn} → ${l.timeOut}</td>
+                                            <td class="py-2.5 px-2 text-right font-bold text-rose-400">- ${(l.numericFee || 0).toLocaleString('vi-VN')} VNĐ</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function renderAccountView(container) {
+            container.innerHTML = `
+                <div class="space-y-4 max-w-lg">
+                    <h3 class="font-bold text-white text-lg">Thông Tin Tài Khoản Cá Nhân</h3>
+                    <div class="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl space-y-3.5 text-xs">
+                        <div class="flex justify-between border-b border-slate-800 pb-2"><span>Tên đăng nhập:</span><span class="font-bold text-white">${currentUsername}</span></div>
+                        <div class="flex justify-between border-b border-slate-800 pb-2"><span>Họ và tên:</span><span class="font-bold text-cyan-300">${currentUserObj?.full_name || currentUsername}</span></div>
+                        <div class="flex justify-between border-b border-slate-800 pb-2"><span>Biển số xe:</span><span class="font-bold text-white font-mono">${currentUserObj?.license_plate || 'Chưa gán'}</span></div>
+                        <div class="flex justify-between border-b border-slate-800 pb-2"><span>Mã thẻ từ RFID:</span><span class="font-bold ${currentUserObj?.card_uid ? 'text-emerald-400' : 'text-amber-400'} font-mono">${currentUserObj?.card_uid || 'Chờ Admin cấp thẻ'}</span></div>
+                        <div class="flex justify-between border-b border-slate-800 pb-2"><span>Số dư ví:</span><span class="font-bold text-emerald-400">${(currentUserObj?.balance || 0).toLocaleString('vi-VN')} VNĐ</span></div>
+                        <button onclick="handleLogout()" class="w-full py-2.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-semibold rounded-xl transition">Đăng Xuất</button>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // ================= HIỂN THỊ 4 VỊ TRÍ ĐỖ XE REALTIME (S1..S4) =================
+        function renderSlots() {
+            const grid = document.getElementById('slotsGrid');
+            const gridTitle = document.getElementById('gridSectionTitle');
+            const gridDesc = document.getElementById('gridSectionDesc');
+            if (!grid) return;
+
+            if (gridTitle) gridTitle.textContent = "Sơ Đồ Vị Trí Xe Trực Tuyến";
+            if (gridDesc) gridDesc.textContent = "";
+            grid.innerHTML = '';
+
+            let availableCount = 0;
+            let occupiedCount = 0;
+            let obstacleCount = 0;
+
+            slots.forEach((slot, index) => {
+                const isObstacle = (slot.status === 'obstacle' || slot.isObstacle);
+                const isAssigned = (slot.status === 'assigned' || slot.isAssigned);
+                const isOccupied = slot.occupied && !isObstacle;
+
+                if (isOccupied) occupiedCount++;
+                if (isObstacle) obstacleCount++;
+                if (!isOccupied && !isAssigned) availableCount++;
+
+                const pins = [17, 18, 39, 40];
+                const sName = slot.name || `Ô số ${index + 1}`;
+                const sCode = slot.slot_code || `S${index + 1}`;
+                const sPin = slot.ledPin || pins[index] || 17;
+                const isMyCar = isOccupied && (slot.owner === currentUsername || (currentUserObj?.license_plate && slot.plate === currentUserObj.license_plate));
+
+                let cardStyle = '';
+                let titleColor = '';
+                let iconName = 'parking-square';
+                let iconColor = '';
+                let slotStatusBadge = '';
+                let displayPlate = '';
+                let displayTime = '';
+
+                if (isObstacle) {
+                    cardStyle = 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/5';
+                    titleColor = 'text-amber-400';
+                    iconName = 'alert-triangle';
+                    iconColor = 'text-amber-400 animate-pulse';
+                    slotStatusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">VẬT CẢN LẠ / SAI Ô</span>';
+                    displayPlate = '⚠️ Cảnh báo: Vật cản lạ';
+                    displayTime = `${slot.warning || 'Ô chưa được cấp cho xe nào'} • ${slot.dist} cm`;
+                } else if (isOccupied) {
+                    if (isMyCar) {
+                        cardStyle = 'bg-amber-500/15 border-amber-500/60 shadow-lg shadow-amber-500/10';
+                        titleColor = 'text-amber-400';
+                        iconName = 'car';
+                        iconColor = 'text-amber-400';
+                        slotStatusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 font-bold">XE CỦA BẠN</span>`;
+                        displayPlate = slot.plate || currentUserObj?.license_plate || 'Xe của bạn';
+                        displayTime = `Khoảng cách: ${slot.dist} cm`;
+                    } else {
+                        cardStyle = 'bg-rose-500/10 border-rose-500/30';
+                        titleColor = 'text-rose-400';
+                        iconName = 'car';
+                        iconColor = 'text-rose-400';
+                        slotStatusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300">CÓ XE HỢP LỆ</span>';
+                        displayPlate = slot.plate || 'Xe đang đỗ';
+                        displayTime = `Khoảng cách: ${slot.dist} cm`;
+                    }
+                } else if (isAssigned) {
+                    cardStyle = 'bg-sky-500/10 border-sky-500/40 shadow-lg shadow-sky-500/5';
+                    titleColor = 'text-sky-400';
+                    iconName = 'parking-square';
+                    iconColor = 'text-sky-400 animate-bounce';
+                    slotStatusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40">CHỜ XE VÀO</span>';
+                    displayPlate = `Chờ xe: ${slot.plate || '...'}`;
+                    displayTime = `Đã cấp chỗ qua Cổng Vào`;
+                } else {
+                    cardStyle = 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/60 cursor-pointer';
+                    titleColor = 'text-emerald-400';
+                    iconName = 'parking-square';
+                    iconColor = 'text-emerald-400';
+                    slotStatusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">TRỐNG</span>';
+                    displayPlate = 'Sẵn sàng đón xe';
+                    displayTime = `Khoảng cách: ${slot.dist} cm`;
+                }
+
+                const card = document.createElement('div');
+                card.className = `slot-card rounded-2xl p-4 border flex flex-col justify-between ${cardStyle}`;
+                card.setAttribute('onclick', `toggleSlot(${index})`);
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <span class="font-bold text-sm ${titleColor}">${sName}</span>
+                        </div>
+                        ${slotStatusBadge}
+                    </div>
+                    <div class="text-center my-2">
+                        <i data-lucide="${iconName}" class="w-8 h-8 mx-auto mb-1.5 ${iconColor}"></i>
+                        <div class="font-bold text-xs text-white font-mono">${displayPlate}</div>
+                        <div class="text-[10px] text-slate-400 mt-1">${displayTime}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            const statAvailEl = document.getElementById('statAvailable');
+            const statOccEl = document.getElementById('statOccupied');
+            if (statAvailEl) statAvailEl.textContent = `${availableCount} Ô`;
+            if (statOccEl) statOccEl.textContent = `${occupiedCount} Ô`;
+
+            lucide.createIcons();
+        }
+
+        function toggleSlot(index) {
+            const slot = slots[index];
+            if (!slot.occupied && currentUserRole !== 'admin') {
+                bookSlotModal(index);
+                return;
+            }
+            if (slot.occupied) {
+                if (currentUserRole !== 'admin') {
+                    if (slot.owner !== currentUsername && slot.plate !== currentUserObj?.license_plate) {
+                        showToast("Đây là vị trí đỗ của xe thuộc khách hàng khác!", "error");
+                    } else {
+                        showToast("Xe của bạn đang đỗ tại ô này. Quẹt thẻ tại Barrier Cổng Ra để tự động tính phí & trừ ví!", "success");
+                    }
+                    return;
+                }
+                selectedSlotIndex = index;
+                const durationHours = Math.max(1, Math.ceil((Date.now() - (slot.timestamp || Date.now())) / (1000 * 60 * 60)));
+                const calculatedFee = durationHours * 5000;
+
+                document.getElementById('modalPlate').textContent = slot.plate || 'Xe đang đỗ';
+                document.getElementById('modalSlot').textContent = slot.name;
+                document.getElementById('modalDuration').textContent = `${durationHours} Block`;
+                document.getElementById('modalFee').textContent = `Giải phóng ô bởi Admin`;
+
+                document.getElementById('paymentModal').classList.remove('hidden');
+                lucide.createIcons();
+            }
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+            selectedSlotIndex = null;
+        }
+
+        async function processPayment() {
+            if (selectedSlotIndex === null || currentUserRole !== 'admin') return;
+            const slot = slots[selectedSlotIndex];
+
+            try {
+                await fetch(`${CONFIG.API_URL}/slots/release/${slot.slot_code}`, { method: 'POST' });
+            } catch (e) { }
+
+            slot.status = 'free';
+            slot.occupied = false;
+            slot.plate = '';
+            slot.owner = null;
+            saveSystemData();
+
+            showToast(`Đã giải phóng vị trí ${slot.slot_code} thành công!`, "success");
+            closePaymentModal();
+        }
+
+        // ================= HIỂN THỊ VÀ LỌC NHẬT KÝ =================
+        function renderLogs() {
+            const tbody = document.getElementById('logsTable');
+            const tableTitle = document.getElementById('logsTableTitle');
+            const dateFilterInput = document.getElementById('filterLogDate');
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+
+            let displayLogs = [];
+            if (currentUserRole === 'admin') {
+                displayLogs = logs;
+            } else {
+                // Khách hàng CHỈ được xem lịch sử của chính xe / tài khoản mình (không lấy theo cardUid cũ của khách vãng lai)
+                displayLogs = getCustomerOwnedLogs();
+            }
+
+            if (currentUserRole === 'admin' && dateFilterInput && dateFilterInput.value) {
+                const selectedDateVal = dateFilterInput.value;
+                displayLogs = displayLogs.filter(log => log.dateKey === selectedDateVal);
+                if (tableTitle) tableTitle.textContent = `Nhật Ký Xe Ra Vào Ngày: ${selectedDateVal} (${displayLogs.length} lượt)`;
+            } else {
+                if (currentUserRole !== 'admin' && tableTitle) {
+                    tableTitle.textContent = `Lịch Sử Gửi Xe Cá Nhân (${currentUserObj?.full_name || currentUsername} • ${displayLogs.length} lượt)`;
+                } else if (currentUserRole === 'admin' && tableTitle) {
+                    tableTitle.textContent = `Nhật Ký Toàn Bộ Xe Ra Vào (${logs.length} lượt)`;
+                }
+            }
+
+            if (displayLogs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500 italic">Không có dữ liệu nhật ký cho thời gian này</td></tr>`;
+                return;
+            }
+
+            displayLogs.forEach(log => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-800/40 hover:bg-slate-800/20 transition";
+                const isPaid = (log.status || '').includes('Đã ra');
+                const isBooked = (log.status || '').includes('đặt');
+                const statusBadge = isPaid
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-400 font-medium">Đã ra</span>'
+                    : (isBooked
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-sky-500/20 text-sky-300 font-medium">Đã đặt trước</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-400 font-medium">Đang đỗ</span>');
+
+                tr.innerHTML = `
+                    <td class="py-3 px-2 text-cyan-300 font-medium">${log.dateDisplay || 'Hôm nay'}</td>
+                    <td class="py-3 px-2 font-mono text-emerald-400">${log.cardUid || 'C3BD3603'}</td>
+                    <td class="py-3 px-2 font-semibold text-white font-mono">${log.plate}</td>
+                    <td class="py-3 px-2 text-slate-300">${log.username || 'Khách vãng lai'}</td>
+                    <td class="py-3 px-2 text-cyan-400 font-bold">${log.slot}</td>
+                    <td class="py-3 px-2 text-slate-400">${log.timeIn}</td>
+                    <td class="py-3 px-2 text-slate-400">${log.timeOut}</td>
+                    <td class="py-3 px-2 font-semibold text-emerald-400">${log.fee}</td>
+                    <td class="py-3 px-2">${statusBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function clearDateFilter() {
+            const dateFilterInput = document.getElementById('filterLogDate');
+            if (dateFilterInput) dateFilterInput.value = '';
+            renderLogs();
+        }
+
+        // ================= ĐIỀU KHIỂN NGOẠI VI THẬT (BARRIER & CÒI BUZZER) =================
+        async function controlGate(gateId, mode) {
+            let cmd = mode;
+            if (mode === 'toggle') {
+                const isCurrentlyOpen = (gateId === 1 ? gateInState : gateOutState);
+                cmd = isCurrentlyOpen ? 'close' : 'open';
+            }
+
+            try {
+                await fetch(`${CONFIG.API_URL}/controls/barrier`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ gate: gateId, command: cmd })
+                });
+                console.log(`[BARRIER SENT] Cổng ${gateId}: ${cmd}`);
+            } catch (e) {
+                console.warn('[BARRIER API ERROR]', e);
+            }
+
+            if (cmd === 'auto') {
+                setGateUIState(gateId, true);
+                setTimeout(() => setGateUIState(gateId, false), CONFIG.OPEN_TIME_MS);
+                showToast(`Cổng ${gateId === 1 ? 'Vào' : 'Ra'} mở trong 5 giây rồi tự đóng!`, "success");
+            } else if (cmd === 'open') {
+                setGateUIState(gateId, true);
+                showToast(`Đã mở Cổng ${gateId === 1 ? 'Vào' : 'Ra'} (Giữ mở)`, "success");
+            } else {
+                setGateUIState(gateId, false);
+                showToast(`Đã đóng Cổng ${gateId === 1 ? 'Vào' : 'Ra'}`, "success");
+            }
+        }
+
+        async function toggleBuzzer() {
+            buzzerState = !buzzerState;
+            const stateStr = buzzerState ? 'on' : 'off';
+            try {
+                await fetch(`${CONFIG.API_URL}/controls/buzzer`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ state: stateStr })
+                });
+            } catch (e) { }
+
+            updateBuzzerUI();
+            showToast(`Còi Báo Động (PIN 48): ${buzzerState ? 'BẬT' : 'TẮT'}`, "success");
+        }
+
+        function updateBuzzerUI() {
+            const status = document.getElementById('buzzerStatus');
+            const btn = document.getElementById('btnBuzzer');
+            if (status) status.textContent = buzzerState ? 'ĐANG KÊU' : 'Đang tắt';
+            if (btn) {
+                btn.textContent = buzzerState ? 'Tắt Còi' : 'Bật Còi';
+                btn.className = buzzerState ? 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 font-bold transition' : 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 border border-slate-700 transition';
+            }
+        }
+
+        // ================= ÂM THANH BEEP WEB AUDIO API =================
+        function playAudioBeep(times = 1, freq = 800) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                for (let i = 0; i < times; i++) {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.15);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.1);
+                    osc.start(ctx.currentTime + i * 0.15);
+                    osc.stop(ctx.currentTime + i * 0.15 + 0.1);
+                }
+            } catch (e) { }
+        }
+
+        // ================= THÔNG BÁO TOAST =================
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toastMessage');
+            const toastText = document.getElementById('toastText');
+            const toastIcon = document.getElementById('toastIcon');
+            if (!toast || !toastText || !toastIcon) return;
+
+            toast.classList.remove('hidden');
+            toastText.textContent = message;
+            if (type === 'success') {
+                toast.className = "mb-5 p-3 rounded-xl text-xs flex items-center space-x-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shadow-lg";
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+            } else {
+                toast.className = "mb-5 p-3 rounded-xl text-xs flex items-center space-x-2 bg-rose-500/10 border border-rose-500/30 text-rose-400 shadow-lg";
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+            }
+            lucide.createIcons();
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3800);
+        }
+
+        function refreshData() {
+            syncFromBackend();
+            showToast("Đã đồng bộ dữ liệu mới nhất từ trạm Gateway!", "success");
+        }
+
+        // ================= PWA SERVICE WORKER & CÀI ĐẶT APP TRÊN ĐIỆN THOẠI =================
+        let deferredPwaPrompt = null;
+        const isStandaloneApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const isIosDevice = /iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
+
+        if ('serviceWorker' in navigator && isHttpServed) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+                    .then(() => console.log('[PWA] Service Worker sẵn sàng!'))
+                    .catch((err) => console.warn('[PWA] Đăng ký SW thất bại:', err));
+            });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            if (!isStandaloneApp) {
+                const btn = document.getElementById('btnInstallPwa');
+                if (btn) btn.classList.remove('hidden');
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredPwaPrompt = null;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.classList.add('hidden');
+            showToast("Đã cài đặt ứng dụng Smart Parking lên màn hình chính!", "success");
+        });
+
+        // Trên iPhone Safari không có beforeinstallprompt -> hiện nút hướng dẫn cài nhanh
+        if (isHttpServed && isIosDevice && !isStandaloneApp) {
+            window.addEventListener('DOMContentLoaded', () => {
+                const btn = document.getElementById('btnInstallPwa');
+                if (btn) btn.classList.remove('hidden');
+            });
+        }
+
+        async function installPwaApp() {
+            if (deferredPwaPrompt) {
+                deferredPwaPrompt.prompt();
+                const choice = await deferredPwaPrompt.userChoice;
+                if (choice.outcome === 'accepted') {
+                    deferredPwaPrompt = null;
+                    document.getElementById('btnInstallPwa')?.classList.add('hidden');
+                }
+            } else if (isIosDevice) {
+                alert("Để cài thành App trên iPhone:\n\n1. Bấm biểu tượng Chia sẻ (ô vuông có mũi tên hướng lên) ở thanh dưới Safari.\n2. Kéo xuống chọn 'Thêm vào Màn hình chính' (Add to Home Screen).\n3. Bấm 'Thêm' (Add) ở góc phải trên.");
+            } else {
+                showToast("Hãy mở menu trình duyệt (⋮) và chọn 'Cài đặt ứng dụng / Thêm vào màn hình chính'!", "success");
+            }
+        }
+    </script>
+</body>
+
+</html>
